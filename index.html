@@ -2689,9 +2689,16 @@ async function loadGeral() {
     // YouTube Hire — investido (col C) + inscritos (col D) da aba de Ads (Google Ads · canal Hire)
     let fYtHire = {};
     try {
-      const rY = gvRows(await gvizLoad(GIDS.youtube_hire_ads), { investido:2, inscritos:3 });
+      // Investido Dolar (idx2, USD) + Inscritos (idx3). Quantidade (idx6) e Valor (idx7, ja em R$)
+      // entram desde 30/11 (1a venda lancada pelo Jose) -> agora calcula ROAS = faturamento(R$) / investido(R$).
+      // ATENCAO: idx5 e o STATUS (ENABLED/PAUSED) — os rotulos do gviz vem deslocados, por isso vendas=6/faturamento=7.
+      const rY = gvRows(await gvizLoad(GIDS.youtube_hire_ads), { investido:2, inscritos:3, vendas:6, faturamento:7 });
       const wY = window30(rY);
-      fYtHire = { investido: gvSum(wY.rows,'investido') * YT_USD_BRL, inscritos: gvSum(wY.rows,'inscritos'), vendas:null, faturamento:null, roas:null };  // coluna "Investido Dolar" e USD -> converte p/ R$ (igual a aba de detalhe)
+      const invY = gvSum(wY.rows,'investido') * YT_USD_BRL;   // USD -> R$
+      const vendY = gvSum(wY.rows,'vendas'), fatY = gvSum(wY.rows,'faturamento');
+      fYtHire = { investido: invY, inscritos: gvSum(wY.rows,'inscritos'),
+        vendas: vendY>0?vendY:null, faturamento: fatY>0?fatY:null,
+        roas: (fatY>0 && invY>0) ? fatY/invY : null };
     } catch(e){ console.warn('YouTube Hire indisponível:', e); }
 
     // Video View Malu — Investido (US$ -> R$) + Visualizações da aba "Video View"
