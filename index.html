@@ -2604,18 +2604,31 @@ let _loadingGeral = false;
 
 // Agrega um funil em {janelaLabel, investido, leads, vendas, faturamento, roas}
 // na sua própria janela de 30 dias. `hasLeads=false` para funis sem coluna Leads.
+// Período INTEIRO até hoje (do piso de dados até hoje; ignora linhas futuras).
+function _fullRows(rows){
+  if (!rows || !rows.length) return [];
+  const _t = new Date(); _t.setHours(23,59,59,999);
+  return rows.filter(r => r.date >= _DATA_FLOOR && r.date <= _t);
+}
 function aggFunil30(rows, hasLeads){
   const w = window30(rows);
   _trackRange(w);
-  const investido   = gvSum(w.rows, 'investido');
-  const faturamento = gvSum(w.rows, 'faturamento');
-  const vendas      = gvSum(w.rows, 'vendas');
-  const leads       = hasLeads ? gvSum(w.rows, 'leads') : null;
+  const investido   = gvSum(w.rows, 'investido');   // 30d (pacing do budget + bate com o Meta)
+  const leads       = hasLeads ? gvSum(w.rows, 'leads') : null;   // 30d (bate com o Meta)
+  // VENDAS/FATURAMENTO: com filtro de data seguem o filtro; SEM filtro = período INTEIRO
+  // até hoje (não 30d rolando), senão o começo do lançamento cai fora da janela e a dash
+  // mostra menos que a fonte (ex.: IG Malu 30/R$72k vs 45/R$113k reais). ROAS usa o
+  // investido do mesmo período das vendas pra ficar coerente.
+  const hasFilter = !!(_fStart || _fEnd);
+  const sRows        = hasFilter ? w.rows : _fullRows(rows);
+  const vendas       = gvSum(sRows, 'vendas');
+  const faturamento  = gvSum(sRows, 'faturamento');
+  const investidoRoas = hasFilter ? investido : gvSum(sRows, 'investido');
   const janelaLabel = (w.start && w.end && w.rows.length)
     ? `${_fmtDM(w.start)}–${_fmtDM(w.end)}` : '—';
   return {
     janelaLabel, investido, leads, vendas, faturamento,
-    roas: _safeDiv(faturamento, investido),
+    roas: _safeDiv(faturamento, investidoRoas),
     hasLeads: !!hasLeads,
   };
 }
