@@ -2098,7 +2098,11 @@ function _hfShowEmpty(viewId, msg){
   }
   box.innerHTML = '<div style="font-size:.95rem;line-height:1.5;max-width:520px;margin:0 auto;color:var(--text,#e8e8e8)">'+msg+'</div>';
 }
-const BRL  = v => v == null || v === 0 ? '—' : 'R$\u00a0' + v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Dash 100% US$ (pedido do José 02/12/2026). O pipeline normaliza em R$ internamente
+// (venda Hotmart é em real); USD_FX é o divisor único de EXIBIÇÃO. Investido entra como
+// US$ nativo ×5,16 → ÷5,16 volta ao dólar exato das contas; faturamento (R$) vira US$.
+const USD_FX = 5.16;
+const BRL  = v => v == null || v === 0 ?'—' : '$\u00a0' + (v/USD_FX).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const NUM  = v => v == null ? '—' : v.toLocaleString('pt-BR');
 const ROAS = v => v == null ? '—' : v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 
@@ -2903,16 +2907,21 @@ function _flashSaved(msg){
   t._timer = setTimeout(function(){ t.style.opacity = '0'; }, 1200);
 }
 
-// Verbas atuais fixadas no código — a planilha de budget (gid 1387283031) está
-// parada em ago/2026. Pedido do José em 02/11/2026: Site e Fase 1 (Video View)
-// ganharam +R$500, e a Fase 2 (WhatsApp recon) passa a ter verba própria.
-// Para voltar a seguir a planilha, é só tirar o canal daqui.
+// Verbas em DÓLAR (US$) — tabela passada pela Malu em 02/12/2026. A operação da Hire
+// deixou de olhar R$; a dash é 100% US$. Estes valores JÁ são dólar (não multiplicar).
 const _BUDGET_FIXO = {
-  // 'site' segue a planilha (800) — não recebeu +500.
-  'Video View Malu': 1600,      // Fase 1 · reconhecimento (ganhou +500)
-  'fase2': 1100,                // Fase 2 · WhatsApp recon (card próprio, chave 'fase2')
-  'vv_hire': 1600,              // Fase 1 · Perfil Hire — mesma verba da Malu (pedido do José 12/11/2026)
-  'ig_int': 800,                // IG Internacional SÓ Instagram — os R$300 do Ebook Latam são à parte (800+300=1.100 total). Pedido José 23/11/2026
+  'ig_malu':          200,   // IG Malu distribuição
+  'Video View Malu':  285,   // Fase 1 Malu (reconhecimento)
+  'fase2':            200,   // Fase 2 Malu (WhatsApp recon)
+  'ig_hire':          540,   // IG Hire BR
+  'ig_int':           140,   // IG Hire internacional
+  'youtube':          350,   // YouTube Malu (inscritos)
+  'youtube hire':     145,   // YouTube Hire
+  'vv_hire':          300,   // Fase 1 Hire (perfil)
+  'eb_cr':            150,   // Ebook Carreira Remota
+  'hire_x':           300,   // Hire-X
+  'site':             150,   // Site
+  'webinar':          100,   // Webinário
 };
 
 // Budget de um canal: valor fixado no código tem prioridade; senão, planilha
@@ -2962,10 +2971,12 @@ const DEFS_EB  = DEFS_ALL.filter(d => ['eb_7erros','eb_cr'].includes(d[0]));
 // Monta o HTML dos cards de funil a partir das defs informadas.
 function _ndgRoasCls(r){ return r==null?'warn':(r>=3?'good':r>=1?'warn':'bad'); }
 function _ndgPace(bud, inv){
-  const BRLk = n => n==null?'—':'R$ '+(+n).toLocaleString('pt-BR',{maximumFractionDigits:0});
+  // bud JÁ é US$ (nativo); inv é R$ interno → ÷USD_FX pra comparar em dólar.
+  const USDk = n => n==null?'—':'$ '+(+n).toLocaleString('en-US',{maximumFractionDigits:0});
+  const invUSD = (inv||0)/USD_FX;
   if (bud==null) return `<div class="ndg-pace"><div class="ndg-prow"><span class="ndg-pl">Budget mensal</span><span class="ndg-nd">a definir</span></div><div class="ndg-bar"><i style="width:0"></i></div><div class="ndg-prow"><span class="ndg-pr">Investido ${BRL(inv)}</span><span></span></div></div>`;
-  const pct = bud ? Math.round((inv||0)/bud*100) : 0, w = Math.min(100,pct);
-  return `<div class="ndg-pace"><div class="ndg-prow"><span class="ndg-pl">Budget mensal</span><span class="ndg-pr"><b>${BRLk(bud)}</b></span></div><div class="ndg-bar"><i class="${pct>100?'over':''}" style="width:${w}%"></i></div><div class="ndg-prow"><span class="ndg-pr">Investido ${BRL(inv)}</span><span class="ndg-pr">${pct}%</span></div></div>`;
+  const pct = bud ? Math.round(invUSD/bud*100) : 0, w = Math.min(100,pct);
+  return `<div class="ndg-pace"><div class="ndg-prow"><span class="ndg-pl">Budget mensal</span><span class="ndg-pr"><b>${USDk(bud)}</b></span></div><div class="ndg-bar"><i class="${pct>100?'over':''}" style="width:${w}%"></i></div><div class="ndg-prow"><span class="ndg-pr">Investido ${BRL(inv)}</span><span class="ndg-pr">${pct}%</span></div></div>`;
 }
 function funnelCardsHTML(cols, matrix, defs){
   let html = '';
@@ -3018,7 +3029,7 @@ function funnelCardsHTML(cols, matrix, defs){
     if (key === 'ig_int'){
       const el = cols['ebook_latam'] || {};
       const elCpl = _safeDiv(el.investido, el.leads);
-      extra = `<div class="ndg-sub"><div class="ndg-st">Ebook Latam</div><div class="ndg-pace"><div class="ndg-prow"><span class="ndg-pl">Budget mensal</span><span class="ndg-pr"><b>R$ 300</b></span></div><div class="ndg-prow"><span class="ndg-pr">Investido ${BRL(el.investido)}</span><span class="ndg-pr" style="color:#948ba6">à parte (total c/ IG: R$ 1.100)</span></div></div><div class="ndg-mets"><div class="ndg-met"><div class="ndg-ml">Leads</div><div class="ndg-mv dim">${el.leads!=null?NUM(el.leads):'—'}</div></div><div class="ndg-met"><div class="ndg-ml">Custo por lead</div><div class="ndg-mv dim">${elCpl!=null?BRL(elCpl):'—'}</div></div></div></div>`;
+      extra = `<div class="ndg-sub"><div class="ndg-st">Ebook Latam</div><div class="ndg-pace"><div class="ndg-prow"><span class="ndg-pl">Investido</span><span class="ndg-pr"><b>${BRL(el.investido)}</b></span></div><div class="ndg-prow"><span class="ndg-pr" style="color:#948ba6">à parte do IG Internacional</span><span></span></div></div><div class="ndg-mets"><div class="ndg-met"><div class="ndg-ml">Leads</div><div class="ndg-mv dim">${el.leads!=null?NUM(el.leads):'—'}</div></div><div class="ndg-met"><div class="ndg-ml">Custo por lead</div><div class="ndg-mv dim">${elCpl!=null?BRL(elCpl):'—'}</div></div></div></div>`;
     }
     const foot = (f.faturamento != null) ? `<div class="ndg-foot"><div><div class="ndg-fl">Faturamento</div><div class="ndg-big">${BRL(f.faturamento)}</div><div class="ndg-vend">${NUM(f.vendas)} vendas</div></div><div class="ndg-roas ${_ndgRoasCls(roasShown)}"><div class="ndg-rv">${ROAS(roasShown)}</div><div class="ndg-rl">${roasLbl}</div></div></div>` : '';
     const paused = PAUSED_FUNNELS.has(key);
@@ -4263,7 +4274,7 @@ async function loadSite() {
             callbacks: {
               label: ctx => ctx.datasetIndex === 0
                 ? ` ${ctx.parsed.y} conv.`
-                : ctx.parsed.y != null ? ` R$ ${ctx.parsed.y.toFixed(2)}` : '',
+                : ctx.parsed.y != null ? ` $ ${(ctx.parsed.y/USD_FX).toFixed(2)}` : '',
             }
           },
         },
@@ -4271,7 +4282,7 @@ async function loadSite() {
           x: { grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'rgba(255,255,255,.4)',font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:16} },
           yConv: { position:'left',  grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'rgba(255,255,255,.4)',font:{size:10}} },
           yCpl:  { position:'right', grid:{drawOnChartArea:false}, ticks:{color:'#f97316',font:{size:10},
-            callback: v => 'R$' + v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}) } },
+            callback: v => '$' + (v/USD_FX).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0}) } },
         },
       },
     });
@@ -4781,7 +4792,7 @@ async function loadYoutube(key) {
             callbacks: {
               label: ctx => {
                 if (ctx.datasetIndex === 0) return ` ${ctx.parsed.y} inscrições`;
-                return ctx.parsed.y != null ? ` R$ ${ctx.parsed.y.toFixed(2)}` : '';
+                return ctx.parsed.y != null ? ` $ ${(ctx.parsed.y/USD_FX).toFixed(2)}` : '';
               }
             }
           },
@@ -4790,7 +4801,7 @@ async function loadYoutube(key) {
           x: { grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'rgba(255,255,255,.4)',font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:12} },
           yIns:  { position:'left',  grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'rgba(255,255,255,.4)',font:{size:10}} },
           yCost: { position:'right', grid:{drawOnChartArea:false}, ticks:{color:'#fbbf24',font:{size:10},
-            callback: v => 'R$' + v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}) } },
+            callback: v => '$' + (v/USD_FX).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0}) } },
         },
       },
     });
@@ -4882,7 +4893,7 @@ async function _loadCrm(key){
 const _newCharts = {};
 
 const _esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const _brl = v => 'R$ ' + (isFinite(v)?v:0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const _brl = v => '$ ' + ((isFinite(v)?v:0)/USD_FX).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const _num = v => (isFinite(v)?Math.round(v):0).toLocaleString('pt-BR');
 const _pct = x => (isFinite(x)?x*100:0).toFixed(2).replace('.',',') + '%';
 const _dmKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -4898,7 +4909,7 @@ function _cellNum(c){ return (c && typeof c.v==='number') ? c.v : _segNum(c); }
 
 // eixos padrão dos gráficos
 const _AX_COUNT = () => ({ position:'left', grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'rgba(255,255,255,.4)',font:{size:9}} });
-const _AX_MONEY = () => ({ position:'right', grid:{drawOnChartArea:false}, ticks:{color:'#f97316',font:{size:9},callback:v=>'R$'+(+v).toFixed(2).replace('.',',')} });
+const _AX_MONEY = () => ({ position:'right', grid:{drawOnChartArea:false}, ticks:{color:'#f97316',font:{size:9},callback:v=>'$'+(+v/USD_FX).toFixed(2)} });
 const _AX_PCT   = () => ({ position:'right', grid:{drawOnChartArea:false}, ticks:{color:'#c2986a',font:{size:9},callback:v=>v+'%'} });
 function _mkNewChart(id, labels, datasets, extraScales){
   const el=document.getElementById(id); if(!el) return;
@@ -5143,7 +5154,7 @@ function renderEbookDetail(view, rows, pfx, crm){
     `<div class="hf-table-section"><div class="hf-table-label">Por Público</div><div class="hf-table-wrap"><table class="hf-table"><thead>${head('Público')}</thead><tbody>${byPub.map(o=>row(o,pfx+':pub')).join('')||empty}</tbody></table></div></div>`;
   _mkNewChart(pfx+'_ebc1', lbl,
     [ {type:'bar',label:'Leads',data:dLeads,backgroundColor:'rgba(168,85,200,.55)',maxBarThickness:44,yAxisID:'y1'},
-      {type:'line',label:'CPL (R$)',data:dCpl,borderColor:'#f97316',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.3,spanGaps:true,yAxisID:'y2'} ],
+      {type:'line',label:'CPL (US$)',data:dCpl,borderColor:'#f97316',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.3,spanGaps:true,yAxisID:'y2'} ],
     { y1:_AX_COUNT(), y2:_AX_MONEY() });
   _mkNewChart(pfx+'_ebc2', lbl,
     [ {type:'bar',label:'Cliques',data:dCli,backgroundColor:'rgba(249,115,22,.45)',maxBarThickness:44,yAxisID:'y1'},
@@ -5185,12 +5196,12 @@ function renderImpulsionar(view, rows){
     `<div class="hf-table-section"><div class="hf-table-label">Por Post</div><div class="hf-table-wrap"><table class="hf-table"><thead><tr><th class="num">Link</th><th class="num">Status</th><th class="num">Investimento</th><th class="num">Engajamento</th><th class="num">Salvou</th><th class="num">Comentários</th><th class="num">Cliques no Link</th></tr></thead><tbody>${t1}</tbody></table></div></div>`+
     `<div class="hf-table-section"><div class="hf-table-label">Vídeo / Alcance por Post</div><div class="hf-table-wrap"><table class="hf-table"><thead><tr><th class="num">Link</th><th class="num">Status</th><th class="num">Impressões</th><th class="num">Hook Rate</th><th class="num">Taxa Visualização</th><th class="num">Comentários</th><th class="num">Engajamento</th></tr></thead><tbody>${t2}</tbody></table></div></div>`;
   _mkNewChart('imp_c1', lbl,
-    [ {type:'bar',label:'Investimento (R$)',data:dInv,backgroundColor:'rgba(168,85,200,.55)',yAxisID:'y1'},
-      {type:'line',label:'Custo 50% (R$)',data:dC50,borderColor:'#f97316',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.3,spanGaps:true,yAxisID:'y2'} ],
+    [ {type:'bar',label:'Investimento (US$)',data:dInv,backgroundColor:'rgba(168,85,200,.55)',yAxisID:'y1'},
+      {type:'line',label:'Custo 50% (US$)',data:dC50,borderColor:'#f97316',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.3,spanGaps:true,yAxisID:'y2'} ],
     { y1:_AX_COUNT(), y2:_AX_MONEY() });
   _mkNewChart('imp_c2', lbl,
     [ {type:'bar',label:'Salvamentos',data:dSave,backgroundColor:'rgba(194,152,106,.5)',yAxisID:'y1'},
-      {type:'line',label:'Custo 95% (R$)',data:dC95,borderColor:'#f97316',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.3,spanGaps:true,yAxisID:'y2'} ],
+      {type:'line',label:'Custo 95% (US$)',data:dC95,borderColor:'#f97316',backgroundColor:'transparent',borderWidth:2,pointRadius:2,tension:.3,spanGaps:true,yAxisID:'y2'} ],
     { y1:_AX_COUNT(), y2:_AX_MONEY() });
 }
 
