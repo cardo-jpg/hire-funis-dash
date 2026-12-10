@@ -1209,9 +1209,9 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
     <button class="hf-tab" data-tab="estrategia" onclick="setTab(this)">Estratégia</button>
     <button class="hf-tab" data-tab="audiencia" onclick="setTab(this)">Audiência</button>
     <button class="hf-tab hf-tab-arch" data-tab="ebook7" onclick="setTab(this)">Ebook 7 Erros</button>
-    <button class="hf-tab" data-tab="ebookRemoto" onclick="setTab(this)">Ebook Remoto</button>
+    <button class="hf-tab hf-tab-arch" data-tab="ebookRemoto" onclick="setTab(this)">Ebook Remoto</button>
     <button class="hf-tab" data-tab="latam" onclick="setTab(this)">LATAM</button>
-    <button class="hf-tab" data-tab="hirex" onclick="setTab(this)">Hire-X</button>
+    <button class="hf-tab hf-tab-arch" data-tab="hirex" onclick="setTab(this)">Hire-X</button>
     <button class="hf-tab" data-tab="ebooks" onclick="setTab(this)" style="display:none">E-books</button>
     <button class="hf-tab" data-tab="corredor" onclick="setTab(this)">Video View</button>
     <button class="hf-tab" data-tab="perfilHire" onclick="setTab(this)">Perfil Hire</button>
@@ -1219,7 +1219,7 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
     <button class="hf-tab" data-tab="webinar" onclick="setTab(this)">Webinar</button>
     <button class="hf-tab" data-tab="youtube" onclick="setTab(this)">YouTube</button>
     <button class="hf-tab" data-tab="youtubeHire" onclick="setTab(this)">YouTube Hire</button>
-    <button class="hf-tab hf-tab-more" onclick="toggleArchived(this)" title="Mostrar abas arquivadas (Ebook 7 Erros)">···</button>
+    <button class="hf-tab hf-tab-more" onclick="toggleArchived(this)" title="Mostrar abas arquivadas (Ebook 7 Erros, Ebook Remoto, Hire-X)">···</button>
   </div>
 
   <!-- ── Geral (visão consolidada) ── -->
@@ -2963,7 +2963,8 @@ const DEFS_ALL = [
 // Funis pausados a pedido das meninas (UGC e Ebook 7 Erros): aparecem na dash com selo "pausado".
 const PAUSED_FUNNELS = new Set(['ugc','eb_7erros']);
 // Funis que não usamos mais: ocultos do geral e das abas; o ··· (toggleArchived) revela.
-const ARCHIVED_FUNNELS = new Set(['ugc','eb_7erros']);
+// eb_cr (Ebook Carreira Remota) e hire_x: pausados 10/12 (verba realocada p/ Fase 2 + Webinário).
+const ARCHIVED_FUNNELS = new Set(['ugc','eb_7erros','eb_cr','hire_x']);
 // Audiência = só os 4 funis de tráfego (sem ebooks)
 const DEFS_AUD = DEFS_ALL.filter(d => ['ig_malu','ig_hire','ig_int','youtube','site'].includes(d[0]));
 const DEFS_EB  = DEFS_ALL.filter(d => ['eb_7erros','eb_cr'].includes(d[0]));
