@@ -660,9 +660,9 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
     body.show-arch .hf-tab-arch{ display:inline-block; }
     .ndg-fc.ndg-arch{ display:none; }
     body.show-arch .ndg-fc.ndg-arch{ display:flex; }
-    .hf-tab-more{ opacity:.9; font-weight:600; border:1px dashed rgba(255,255,255,.28); color:rgba(255,255,255,.62); white-space:nowrap; }
-    .hf-tab-more:hover{ opacity:1; color:#fff; background:rgba(255,255,255,.06); }
-    body.show-arch .hf-tab-more{ opacity:1; color:#fff; background:var(--purple-dark); border-color:transparent; }
+    .hf-tab-more{ opacity:.5; font-weight:500; font-size:.76rem; color:rgba(255,255,255,.4); white-space:nowrap; }
+    .hf-tab-more:hover{ opacity:.95; color:rgba(255,255,255,.85); background:rgba(255,255,255,.04); }
+    body.show-arch .hf-tab-more{ opacity:.85; color:rgba(255,255,255,.7); }
 
     /* ── KPI Strip ── */
     .hf-kpi-strip {
@@ -1219,7 +1219,7 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
     <button class="hf-tab" data-tab="webinar" onclick="setTab(this)">Webinar</button>
     <button class="hf-tab" data-tab="youtube" onclick="setTab(this)">YouTube</button>
     <button class="hf-tab" data-tab="youtubeHire" onclick="setTab(this)">YouTube Hire</button>
-    <button id="btnArch" class="hf-tab hf-tab-more" onclick="toggleArchived(this)" title="Mostrar/ocultar funis arquivados (Ebook 7 Erros, Ebook Remoto, Hire-X)">+ Arquivados</button>
+    <button id="btnArch" class="hf-tab hf-tab-more" onclick="toggleArchived(this)" title="Mostrar/ocultar funis arquivados (Ebook 7 Erros, Ebook Remoto, Hire-X)">arquivados</button>
   </div>
 
   <!-- ── Geral (visão consolidada) ── -->
@@ -2297,7 +2297,7 @@ function toggleArchived(btn){
 function _syncArchBtn(){
   const b = document.getElementById('btnArch');
   if (!b) return;
-  b.textContent = document.body.classList.contains('show-arch') ? '✕ Ocultar arquivados' : '+ Arquivados';
+  b.textContent = document.body.classList.contains('show-arch') ? 'ocultar' : 'arquivados';
 }
 function setTab(btn) {
   document.querySelectorAll('.hf-tab').forEach(b => b.classList.remove('active'));
