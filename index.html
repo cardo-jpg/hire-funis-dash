@@ -660,9 +660,9 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
     body.show-arch .hf-tab-arch{ display:inline-block; }
     .ndg-fc.ndg-arch{ display:none; }
     body.show-arch .ndg-fc.ndg-arch{ display:flex; }
-    .hf-tab-more{ opacity:.4; font-weight:700; letter-spacing:.14em; }
-    .hf-tab-more:hover{ opacity:.8; }
-    body.show-arch .hf-tab-more{ opacity:.9; color:#fff; }
+    .hf-tab-more{ opacity:.9; font-weight:600; border:1px dashed rgba(255,255,255,.28); color:rgba(255,255,255,.62); white-space:nowrap; }
+    .hf-tab-more:hover{ opacity:1; color:#fff; background:rgba(255,255,255,.06); }
+    body.show-arch .hf-tab-more{ opacity:1; color:#fff; background:var(--purple-dark); border-color:transparent; }
 
     /* ── KPI Strip ── */
     .hf-kpi-strip {
@@ -1219,7 +1219,7 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
     <button class="hf-tab" data-tab="webinar" onclick="setTab(this)">Webinar</button>
     <button class="hf-tab" data-tab="youtube" onclick="setTab(this)">YouTube</button>
     <button class="hf-tab" data-tab="youtubeHire" onclick="setTab(this)">YouTube Hire</button>
-    <button class="hf-tab hf-tab-more" onclick="toggleArchived(this)" title="Mostrar abas arquivadas (Ebook 7 Erros, Ebook Remoto, Hire-X)">···</button>
+    <button id="btnArch" class="hf-tab hf-tab-more" onclick="toggleArchived(this)" title="Mostrar/ocultar funis arquivados (Ebook 7 Erros, Ebook Remoto, Hire-X)">+ Arquivados</button>
   </div>
 
   <!-- ── Geral (visão consolidada) ── -->
@@ -2290,6 +2290,14 @@ function setPreset(btn) {
 
 function toggleArchived(btn){
   document.body.classList.toggle('show-arch', !document.body.classList.contains('show-arch'));
+  _syncArchBtn();
+}
+// Mantém o texto do botão em sincronia com o estado (inclusive quando a aba
+// arquivada é aberta direto por link/hash).
+function _syncArchBtn(){
+  const b = document.getElementById('btnArch');
+  if (!b) return;
+  b.textContent = document.body.classList.contains('show-arch') ? '✕ Ocultar arquivados' : '+ Arquivados';
 }
 function setTab(btn) {
   document.querySelectorAll('.hf-tab').forEach(b => b.classList.remove('active'));
@@ -5222,6 +5230,7 @@ loadBudgetMatrix().then(() => {
   var b = h && document.querySelector('.hf-tab[data-tab="'+h+'"]');
   if (b){ if (b.classList.contains('hf-tab-arch')) document.body.classList.add('show-arch'); setTab(b); }
   else loadCurrent();
+  _syncArchBtn();
 });
 </script>
 
