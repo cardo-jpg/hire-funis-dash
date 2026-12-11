@@ -1198,6 +1198,7 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
       <button class="btn-refresh" id="btnRefresh" onclick="refreshLive()">
         <span id="refreshIcon">↻</span> Atualizar
       </button>
+      <button class="btn-refresh" id="btnFonte" onclick="toggleFonte()" title="Fonte dos dados. 'atual' = planilhas de hoje (padrão). 'nova' = planilha Unificada (só o dinheiro). Reversível a qualquer momento." style="opacity:.45;font-size:.72rem">fonte: atual</button>
     </div>
   </div>
 
@@ -1790,6 +1791,86 @@ const GIDS = {
   video_view:'1864681166',        // aba "Video View" (Reconhecimento · IG Malu)
   video_view_hire:'1637475227',   // aba "Perfil Hire" (Reconhecimento · perfil da Hire, HIRE_FB04)
 };
+
+// ===== CHAVE DE FONTE (reversível) ============================================
+// 'atual' = fontes de hoje (planilhas de funis + Hotmart + Stract + Seguidores).
+// 'nova'  = planilha UNIFICADA (só o DINHEIRO: investido/vendas/faturamento/ROAS).
+// Default 'atual' → comportamento idêntico ao de antes. Backup: branch git
+// `backup-fonte-antiga` / tag `pre-swap-fonte`.
+let DATA_SOURCE = (() => { try { return localStorage.getItem('hf_src') || 'atual'; } catch(e){ return 'atual'; } })();
+const UNIF_SID = '1yxoLMyw_x07lLZaUGHslMop--gJsUXLCL9eg_NKwb4c';
+// As abas da Unificada têm FILTRO que o gviz respeita (só traz dez/2026). O endpoint
+// export?format=csv lê a GRADE CRUA ignorando o filtro → histórico completo. CORS ok.
+const _expCache = {};
+function _expLoad(gid){
+  const k = UNIF_SID + '|' + gid;
+  if (_expCache[k]) return Promise.resolve(_expCache[k]);
+  const url = 'https://docs.google.com/spreadsheets/d/' + UNIF_SID + '/export?format=csv&gid=' + gid + '&_c=' + Date.now();
+  return fetch(url).then(r => { if(!r.ok) throw new Error('export HTTP '+r.status); return r.text(); })
+    .then(t => { const rows = _csvParse(t); _expCache[k] = rows; return rows; });
+}
+function _csvParse(t){
+  const rows=[]; let row=[], cur='', q=false;
+  for (let i=0;i<t.length;i++){ const c=t[i];
+    if (q){ if (c=='"'){ if (t[i+1]=='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
+    else { if (c=='"') q=true; else if (c==','){ row.push(cur); cur=''; }
+      else if (c=='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; }
+      else if (c=='\r'){} else cur+=c; } }
+  if (cur!==''||row.length){ row.push(cur); rows.push(row); } return rows;
+}
+function _novaDate(s){ // dd/mm/yyyy → Date local meia-noite (compatível com window30/_DATA_FLOOR)
+  s=(s==null?'':''+s).trim(); const m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(!m) return null;
+  let y=+m[3]; if(y<100) y+=2000; return new Date(y, +m[2]-1, +m[1], 0,0,0,0);
+}
+function _novaNum(s){ s=(s==null?'':''+s).trim(); if(!s) return 0;
+  s=s.replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isNaN(n)?0:n; }
+
+// Config por funil na Unificada. invR$: usa realCol ("Em real"/"Custo real", já em R$)
+// se tiver valor; senão invCol × (5.16 se USD). ven/fat = colunas de vendas/faturamento.
+// Só os funis SEM ambiguidade de moeda (coluna "Em real" em R$) entram por ora.
+const NOVA_CFG = {
+  ig_malu:   { gid:'1724127957', data:0, realCol:5, invCol:1, usd:true,  ven:3, fat:4, leads:-1, hasLeads:false },
+  ig_hire:   { gid:'885821366',  data:0, realCol:5, invCol:1, usd:true,  ven:3, fat:4, leads:-1, hasLeads:false },
+  ig_int:    { gid:'734270876',  data:0, realCol:5, invCol:1, usd:true,  ven:3, fat:4, leads:-1, hasLeads:false },
+  youtube:   { gid:'886782969',  data:0, realCol:5, invCol:2, usd:true,  ven:3, fat:4, leads:-1, hasLeads:false },
+  site:      { gid:'712798928',  data:0, realCol:6, invCol:2, usd:true,  ven:4, fat:5, leads:3,  hasLeads:true  },
+  eb_7erros: { gid:'998637891',  data:0, realCol:6, invCol:2, usd:true,  ven:4, fat:5, leads:3,  hasLeads:true  },
+  eb_cr:     { gid:'421742107',  data:0, realCol:6, invCol:2, usd:true,  ven:4, fat:5, leads:3,  hasLeads:true  },
+};
+async function _novaRows(c){
+  const rows = await _expLoad(c.gid); const out=[];
+  for (const r of rows){
+    const d=_novaDate(r[c.data]); if(!d) continue;
+    let inv;
+    if (c.realCol>=0 && (r[c.realCol]||'').trim()!=='') inv=_novaNum(r[c.realCol]);
+    else inv=_novaNum(r[c.invCol]) * (c.usd ? YT_USD_BRL : 1);
+    const o={ date:d, investido:inv, vendas:c.ven>=0?_novaNum(r[c.ven]):0, faturamento:c.fat>=0?_novaNum(r[c.fat]):0 };
+    if (c.leads>=0) o.leads=_novaNum(r[c.leads]);
+    out.push(o);
+  }
+  return out;
+}
+// Agrega o DINHEIRO de cada funil migrado pela MESMA aggFunil30 (mesma janela/regra da atual).
+async function _prefetchNovaMoney(){
+  const out={};
+  await Promise.all(Object.entries(NOVA_CFG).map(async ([k,c]) => {
+    try { out[k] = aggFunil30(await _novaRows(c), c.hasLeads); }
+    catch(e){ console.warn('[fonte nova] falha em '+k+':', e.message); }
+  }));
+  return out;
+}
+function _applyNovaMoney(f, m){ if (f && m){ f.investido=m.investido; f.vendas=m.vendas; f.faturamento=m.faturamento; f.roas=m.roas; } }
+function _syncFonteBtn(){ const b=document.getElementById('btnFonte'); if(!b) return;
+  b.textContent='fonte: '+DATA_SOURCE; const on=DATA_SOURCE==='nova';
+  b.style.opacity=on?'1':'.45'; b.style.color=on?'#c4f135':''; b.style.borderColor=on?'#c4f135':''; }
+function toggleFonte(){
+  DATA_SOURCE = (DATA_SOURCE==='nova' ? 'atual' : 'nova');
+  try { localStorage.setItem('hf_src', DATA_SOURCE); } catch(e){}
+  _syncFonteBtn();
+  _gvizCache = {}; // força refetch da fonte atual também
+  if (typeof loadCurrent === 'function') loadCurrent();
+}
+document.addEventListener('DOMContentLoaded', _syncFonteBtn);
 
 let _gvizCache = {};
 let _gvizSeq = 0;
@@ -2826,6 +2907,17 @@ async function loadGeral() {
     };
     // Webinar, Hire-X e Fase 2 agora têm venda → entram no total (igual aos demais).
     funis.push(['Webinar', fWebinar], ['Hire-X', fHireX], ['Fase 2', fFase2]);
+
+    // ── FONTE NOVA: sobrescreve SÓ o dinheiro dos funis migrados (planilha Unificada).
+    // Usa aggFunil30 (mesma janela/regra da atual); seguidores/leads/budgets ficam intactos.
+    if (DATA_SOURCE === 'nova'){
+      try {
+        const _nm = await _prefetchNovaMoney();
+        _applyNovaMoney(fMalu, _nm.ig_malu); _applyNovaMoney(fHire, _nm.ig_hire); _applyNovaMoney(fInt, _nm.ig_int);
+        _applyNovaMoney(fYt, _nm.youtube); _applyNovaMoney(fSite, _nm.site);
+        _applyNovaMoney(f7, _nm.eb_7erros); _applyNovaMoney(fcr, _nm.eb_cr);
+      } catch(e){ console.warn('[fonte nova] Geral:', e.message); }
+    }
 
     // Totais consolidados (soma das linhas — mesma fonte/janela por funil)
     let tInv = 0, tFat = 0, tVend = 0, tLeads = 0;
