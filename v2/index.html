@@ -1,231 +1,412 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Funis Hire · v2</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Funis Hire — v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
   :root{
-    --bg:#f6f4fb; --surface:#ffffff; --surface2:#f1eefa; --border:#e6e1f0;
-    --fg:#1b1726; --muted:#6b6480; --violet:#6d4bdb; --violet2:#8b6dff;
-    --good:#1b9e63; --warn:#b6820a; --bad:#d4553c; --chip:#ece7fb;
-    color-scheme:light;
-  }
-  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
-    --bg:#0e0b16; --surface:#171324; --surface2:#1e1830; --border:#2a2440;
-    --fg:#ece9f5; --muted:#9a93ad; --violet:#8b6dff; --violet2:#b9a5ff;
-    --good:#34d399; --warn:#fbbf24; --bad:#f0806a; --chip:#231d38;
-    color-scheme:dark;
-  }}
-  :root[data-theme="dark"]{
-    --bg:#0e0b16; --surface:#171324; --surface2:#1e1830; --border:#2a2440;
-    --fg:#ece9f5; --muted:#9a93ad; --violet:#8b6dff; --violet2:#b9a5ff;
-    --good:#34d399; --warn:#fbbf24; --bad:#f0806a; --chip:#231d38;
+    --bg:#0f0f0f; --surface:#1a1a1a; --border:#2a2a2a; --text:#e8e8e8; --muted:#888;
+    --purple:#7b2d8b; --purple-dark:#5a1e68; --purple-deep:#2d1040; --purple-card:#1e0a2e; --purple-light:#a855c8;
+    --green:#c4f135; --red:#ef4444; --amber:#f59e0b;
     color-scheme:dark;
   }
-  *{box-sizing:border-box}
-  body{background:var(--bg); color:var(--fg); margin:0;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;
-    padding-block:22px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));}
-  .wrap{max-width:1040px; margin:0 auto}
-  .top{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px}
-  h1{font-size:1.28rem; margin:0; font-weight:700; letter-spacing:-.01em}
-  .sub{color:var(--muted); font-size:.82rem; margin-top:3px}
-  .pill{display:inline-block; background:var(--chip); color:var(--violet2); font-size:.7rem; font-weight:700;
-    padding:3px 9px; border-radius:999px; letter-spacing:.04em; text-transform:uppercase}
-  .tbtn{background:var(--surface); border:1px solid var(--border); color:var(--muted); border-radius:8px;
-    padding:6px 10px; font-size:.78rem; cursor:pointer}
-  .tbtn:hover{color:var(--fg)}
-  .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:16px 0 8px}
-  .kpi{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 18px}
-  .kpi .l{color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; font-weight:600}
-  .kpi .v{font-size:1.62rem; font-weight:750; margin-top:6px; letter-spacing:-.02em}
-  .kpi .v small{font-size:.8rem; color:var(--muted); font-weight:600}
-  .card{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 18px; margin-top:16px}
-  .card h2{font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px; font-weight:700}
-  .chartbox{position:relative; height:260px}
-  table{width:100%; border-collapse:collapse; font-size:.86rem}
-  th,td{padding:9px 10px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap}
-  th:first-child,td:first-child{text-align:left}
-  th{color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; cursor:pointer; user-select:none}
-  th:first-child{cursor:default}
-  tbody tr:hover{background:var(--surface2)}
-  td.funil{font-weight:650}
-  .roas{font-weight:700}
-  .r-good{color:var(--good)} .r-warn{color:var(--warn)} .r-bad{color:var(--bad)} .r-na{color:var(--muted)}
-  .zero{opacity:.5}
-  .dim{color:var(--muted)}
-  .foot{color:var(--muted); font-size:.75rem; margin-top:16px; text-align:center; line-height:1.5}
-  .foot a{color:var(--violet2)}
-  .err{background:#d4553c22; border:1px solid var(--bad); color:var(--bad); padding:10px 14px; border-radius:10px; margin-top:14px; font-size:.85rem; display:none}
-  @media (max-width:560px){ .kpis{grid-template-columns:1fr} .kpi .v{font-size:1.4rem} }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;}
+  .page{max-width:1180px;margin:0 auto;padding-block:22px;
+    padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));}
+
+  .top-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px;}
+  .top-brand{display:flex;align-items:center;gap:9px;}
+  .top-brand-name{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.35rem;color:#fff;letter-spacing:-.01em;}
+  .top-brand-tag{font-size:.7rem;font-weight:700;background:var(--purple);color:#fff;border-radius:5px;padding:2px 7px;letter-spacing:.04em;}
+  .top-brand-v2{font-size:.68rem;font-weight:700;background:rgba(196,241,53,.14);color:var(--green);border:1px solid rgba(196,241,53,.35);border-radius:5px;padding:2px 7px;letter-spacing:.06em;}
+  .top-sub{color:var(--muted);font-size:.82rem;margin-top:5px;}
+  .controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .last-update{font-size:.75rem;color:var(--muted);}
+  .btn-refresh{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--muted);padding:7px 14px;font-size:.83rem;cursor:pointer;transition:all .15s;}
+  .btn-refresh:hover{border-color:var(--purple-light);color:var(--text);}
+  .btn-refresh.loading{opacity:.5;pointer-events:none;}
+
+  .error-banner{background:#3a0a0a;border:1px solid #7a2020;border-radius:10px;padding:14px 18px;color:#ff8080;font-size:.85rem;margin-bottom:16px;display:none;}
+
+  .hf-tabs{display:flex;gap:2px;margin-bottom:22px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:3px;flex-wrap:wrap;}
+  .hf-tab{padding:7px 15px;border-radius:7px;font-size:.82rem;font-weight:600;cursor:pointer;border:none;background:transparent;color:rgba(255,255,255,.5);transition:all .15s;}
+  .hf-tab:hover:not(.active){color:rgba(255,255,255,.8);background:rgba(255,255,255,.05);}
+  .hf-tab.active{background:var(--purple-dark);color:#fff;}
+  .hf-tab-arch{display:none;}
+  body.show-arch .hf-tab-arch{display:inline-block;}
+  .hf-tab-more{opacity:.5;font-weight:500;font-size:.76rem;color:rgba(255,255,255,.4);white-space:nowrap;margin-left:auto;}
+  .hf-tab-more:hover{opacity:.95;color:rgba(255,255,255,.85);background:rgba(255,255,255,.04);}
+  body.show-arch .hf-tab-more{opacity:.85;color:rgba(255,255,255,.7);}
+
+  .lead{font-family:'JetBrains Mono',monospace;font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:#948ba6;margin:6px 0 14px;display:flex;align-items:center;gap:14px;}
+  .lead.mt{margin-top:34px;}
+  .lead::after{content:"";flex:1;height:1px;background:#2a2333;}
+  .lead small{letter-spacing:0;text-transform:none;font-family:'Inter';color:#6f6880;font-size:.8rem;}
+
+  .strip{display:grid;grid-template-columns:repeat(6,1fr);border-radius:18px;overflow:hidden;background:linear-gradient(110deg,#4a1670,#7a2ca6 55%,#6a2597);border:1px solid #372e44;box-shadow:0 20px 60px -30px rgba(122,44,166,.7);}
+  @media(max-width:860px){.strip{grid-template-columns:repeat(3,1fr)!important;}}
+  @media(max-width:480px){.strip{grid-template-columns:repeat(2,1fr)!important;}}
+  .cell{padding:20px 22px;border-right:1px solid rgba(255,255,255,.1);border-bottom:1px solid rgba(255,255,255,.1);}
+  .cell .k{font-family:'JetBrains Mono',monospace;font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.72);}
+  .cell .v{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.7rem;color:#fff;margin-top:8px;font-variant-numeric:tabular-nums;line-height:1;}
+  .cell .v.good{color:var(--green);} .cell .v.warn{color:#e6b45a;} .cell .v.bad{color:#f87171;} .cell .v.sm{font-size:1.25rem;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px;}
+  .fc{border:1px solid #2a2333;border-radius:18px;background:#19141f;padding:20px 22px 18px;display:flex;flex-direction:column;gap:16px;transition:border-color .18s,transform .18s,box-shadow .18s;cursor:pointer;}
+  .fc:hover{border-color:#7a2ca6;transform:translateY(-3px);box-shadow:0 24px 50px -34px rgba(122,44,166,.8);}
+  .fc.arch{display:none;}
+  body.show-arch .fc.arch{display:flex;}
+  .fc-head{display:flex;align-items:center;gap:12px;}
+  .fc-ic{width:38px;height:38px;border-radius:11px;background:#241831;border:1px solid #372e44;display:grid;place-items:center;font-size:1.1rem;flex:none;}
+  .fc-name{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:1.1rem;line-height:1.08;color:#fff;}
+  .fc-name small{display:block;font-family:'Inter';font-weight:400;font-size:.74rem;color:#948ba6;margin-top:3px;}
+  .fc-mets{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;}
+  .fc-ml{font-family:'JetBrains Mono',monospace;font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;color:#a79fb8;font-weight:500;}
+  .fc-mv{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:1.3rem;margin-top:6px;font-variant-numeric:tabular-nums;color:#fff;line-height:1;}
+  .fc-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;border-top:1px solid #2a2333;padding-top:14px;}
+  .fc-fl{font-family:'JetBrains Mono',monospace;font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;color:#a79fb8;font-weight:500;}
+  .fc-big{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.35rem;margin-top:4px;font-variant-numeric:tabular-nums;color:#fff;}
+  .fc-verba{font-family:'JetBrains Mono',monospace;font-size:.66rem;color:#948ba6;margin-top:3px;}
+  .fc-roas{justify-self:end;text-align:right;padding:8px 13px;border-radius:12px;border:1px solid transparent;flex:none;}
+  .fc-rv{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.4rem;font-variant-numeric:tabular-nums;line-height:1;color:#fff;}
+  .fc-rl{font-family:'JetBrains Mono',monospace;font-size:.58rem;letter-spacing:.05em;text-transform:uppercase;margin-top:5px;color:#a79fb8;}
+  .fc-roas.good{background:rgba(196,241,53,.1);border-color:rgba(196,241,53,.3);} .fc-roas.good .fc-rv{color:var(--green);}
+  .fc-roas.warn{background:rgba(230,180,90,.1);border-color:rgba(230,180,90,.3);} .fc-roas.warn .fc-rv{color:#e6b45a;}
+  .fc-roas.bad{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.25);} .fc-roas.bad .fc-rv{color:#f87171;}
+
+  .ov{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin-top:8px;}
+  @media(max-width:860px){.ov{grid-template-columns:1fr;}}
+  .panel{background:#19141f;border:1px solid #2a2333;border-radius:18px;padding:18px 20px;}
+  .panel h3{font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:#948ba6;margin-bottom:14px;font-weight:700;}
+  .chartbox{position:relative;height:260px;}
+  .rank{display:flex;flex-direction:column;gap:11px;}
+  .rank-row{display:grid;grid-template-columns:18px 1fr auto;gap:10px 10px;align-items:center;font-size:.84rem;}
+  .rank-n{font-family:'JetBrains Mono',monospace;color:#6f6880;font-size:.72rem;}
+  .rank-nm{color:#e8e8e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rank-bar{grid-column:2/4;height:6px;background:#221b2a;border-radius:4px;overflow:hidden;margin-top:-4px;}
+  .rank-bar i{display:block;height:100%;background:linear-gradient(90deg,#7a2ca6,#b974e6);border-radius:4px;}
+  .rank-v{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-variant-numeric:tabular-nums;}
+  .rank-v.good{color:var(--green);} .rank-v.warn{color:#e6b45a;} .rank-v.bad{color:#f87171;}
+
+  .tbl-wrap{overflow-x:auto;border-radius:12px;border:1px solid rgba(123,45,139,.25);background:#19141f;}
+  table.tbl{width:100%;border-collapse:collapse;font-size:.85rem;min-width:420px;}
+  table.tbl thead tr{background:rgba(123,45,139,.35);}
+  table.tbl thead th{padding:10px 14px;text-align:left;font-family:'JetBrains Mono',monospace;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:#e9e4f2;font-weight:700;white-space:nowrap;}
+  table.tbl th.num,table.tbl td.num{text-align:right;font-variant-numeric:tabular-nums;}
+  table.tbl tbody tr{border-top:1px solid rgba(123,45,139,.15);}
+  table.tbl tbody tr:hover{background:rgba(123,45,139,.12);}
+  table.tbl tbody tr.total{background:rgba(123,45,139,.22);font-weight:700;border-top:1px solid rgba(123,45,139,.5);}
+  table.tbl td{padding:9px 14px;color:var(--text);white-space:nowrap;}
+  .roas-good{color:var(--green);font-weight:700;} .roas-warn{color:#e6b45a;font-weight:700;} .roas-bad{color:#f87171;font-weight:700;}
+
+  .muted{color:var(--muted);} .center{text-align:center;}
+  .note{font-size:.74rem;color:#6f6880;margin-top:12px;line-height:1.5;}
+  .note b{color:#948ba6;}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(168,85,200,.3);border-top-color:var(--purple-light);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;}
+  @keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="top">
+<div class="page">
+
+  <div class="top-bar">
     <div>
-      <h1>Funis Hire <span class="pill">v2 · fonte nova</span></h1>
-      <div class="sub">Investido em US$ · Faturamento em R$ (CRM) · ROAS = Fat ÷ (Invest × 5,16) · <span id="ano">2026</span></div>
+      <div class="top-brand">
+        <span class="top-brand-name">Hire Brazil</span>
+        <span class="top-brand-tag">FUNIS</span>
+        <span class="top-brand-v2">v2 · fonte nova</span>
+      </div>
+      <div class="top-sub">Fonte: planilha unificada (Investimentos &amp; Vendas) · Investido US$ → R$ a 5,16 · <span id="anoLbl">2026</span></div>
     </div>
-    <button class="tbtn" id="themeBtn" onclick="toggleTheme()">tema</button>
+    <div class="controls">
+      <span class="last-update" id="lastUpdate"></span>
+      <button class="btn-refresh" id="btnRefresh" onclick="refreshLive()"><span id="refreshIcon">↻</span> Atualizar</button>
+    </div>
   </div>
 
-  <div class="err" id="err"></div>
+  <div class="error-banner" id="errorBanner"></div>
 
-  <div class="kpis" id="kpis">
-    <div class="kpi"><div class="l">Investido (ano)</div><div class="v" id="kInv">—</div></div>
-    <div class="kpi"><div class="l">Faturamento (ano)</div><div class="v" id="kFat">—</div></div>
-    <div class="kpi"><div class="l">ROAS</div><div class="v" id="kRoas">—</div></div>
+  <div class="hf-tabs" id="tabBar">
+    <button class="hf-tab active" data-tab="geral" onclick="setTab(this)">Geral</button>
+    <button id="btnArch" class="hf-tab hf-tab-more" onclick="toggleArchived()" title="Mostrar/ocultar funis sem faturamento">arquivados</button>
   </div>
 
-  <div class="card">
-    <h2>Por mês · faturamento (R$) × ROAS</h2>
-    <div class="chartbox"><canvas id="mesChart"></canvas></div>
+  <div id="viewGeral">
+    <div class="lead">Somatório — todos os funis <small id="geralSub"></small></div>
+    <div class="strip">
+      <div class="cell"><div class="k">Investido</div><div class="v sm" id="kInv">—</div></div>
+      <div class="cell"><div class="k">Faturamento</div><div class="v sm" id="kFat">—</div></div>
+      <div class="cell"><div class="k">Vendas</div><div class="v" id="kVen"><span class="spin"></span></div></div>
+      <div class="cell"><div class="k">Ticket médio</div><div class="v sm" id="kTic"><span class="spin"></span></div></div>
+      <div class="cell"><div class="k">CAC</div><div class="v sm" id="kCac"><span class="spin"></span></div></div>
+      <div class="cell"><div class="k">ROAS</div><div class="v" id="kRoas">—</div></div>
+    </div>
+
+    <div class="lead mt">Visão do ano</div>
+    <div class="ov">
+      <div class="panel">
+        <h3>Faturamento (R$) × ROAS · mês a mês</h3>
+        <div class="chartbox"><canvas id="mesChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <h3>Ranking de funis · por ROAS</h3>
+        <div class="rank" id="rankBox"><div class="muted center">—</div></div>
+      </div>
+    </div>
+
+    <div class="lead mt">Por funil · ano todo <small>clique num card pra abrir o detalhe</small></div>
+    <div class="grid" id="cardGrid"><div style="grid-column:1/-1" class="center muted">Carregando…</div></div>
   </div>
 
-  <div class="card">
-    <h2>Por funil · ano todo <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400">(clique no cabeçalho pra ordenar)</span></h2>
-    <table id="funilTable">
-      <thead><tr>
-        <th data-k="funil">Funil</th>
-        <th data-k="verba">Verba/mês (R$)</th>
-        <th data-k="inv">Investido (US$)</th>
-        <th data-k="fat">Faturamento (R$)</th>
-        <th data-k="roas">ROAS</th>
-      </tr></thead>
-      <tbody id="funilBody"><tr><td colspan="5" class="dim">Carregando…</td></tr></tbody>
-    </table>
-  </div>
+  <div id="viewFunil" style="display:none"></div>
 
-  <div class="foot">
-    <span id="upd"></span><br>
-    Fonte: <a href="https://docs.google.com/spreadsheets/d/1yxoLMyw_x07lLZaUGHslMop--gJsUXLCL9eg_NKwb4c/edit" target="_blank">Funis Unificado</a> (Resumo) +
-    <a href="https://docs.google.com/spreadsheets/d/1tlhRnnvE80t5OYIxYJyN9nLG5M7r-dta5dSIV4jzJ2U/edit" target="_blank">ROAS por Origem</a> (Verba/mês).
-    Versão de teste — não substitui a dash atual.
-  </div>
+  <div class="note" id="footNote"></div>
 </div>
 
 <script>
 const UNIF='1yxoLMyw_x07lLZaUGHslMop--gJsUXLCL9eg_NKwb4c', GID_RESUMO='2036481755';
 const ROAS_SID='1tlhRnnvE80t5OYIxYJyN9nLG5M7r-dta5dSIV4jzJ2U', GID_ORIGEM='1391066940';
+const RATE=5.16;
 
-// mapeia ORIGEM (planilha de verba) -> nome do Funil (Resumo)
-const ORIGEM_FUNIL = {
-  'site':'Site', 'instagram malu':'IG Malu', 'instagram hire':'IG Hire',
-  'internacional':'IG Internacional', 'youtube malu':'Youtube Malu', 'youtube hire':'Youtube Hire',
-  'ebook carreira remota':'Ebook CR', 'webinar perfil internacional pro':'Webinar',
-  'hire-x':'Hire-x', 'fase 2':'Fase 2', 'fase 2 hire':'Fase 2 Hire'
-};
+const ORIGEM_FUNIL={'site':'Site','instagram malu':'IG Malu','instagram hire':'IG Hire','internacional':'IG Internacional','youtube malu':'Youtube Malu','youtube hire':'Youtube Hire','ebook carreira remota':'Ebook CR','webinar perfil internacional pro':'Webinar','hire-x':'Hire-x','fase 2':'Fase 2','fase 2 hire':'Fase 2 Hire'};
 
-function toggleTheme(){
-  const r=document.documentElement;
-  const cur=r.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
-  const next=cur==='dark'?'light':'dark';
-  r.setAttribute('data-theme',next);
-  try{localStorage.setItem('hf2_theme',next)}catch(e){}
-  if(_chart){ _chart.destroy(); _chart=null; renderChart(); }
-}
-try{ const t=localStorage.getItem('hf2_theme'); if(t) document.documentElement.setAttribute('data-theme',t); }catch(e){}
+const FUNIS=[
+  {key:'ig_malu', resumo:'IG Malu', nome:'Instagram Malu', sub:'perfil principal', ic:'📸', gid:'1724127957', data:0, invCol:1, invCur:'USD', realCol:5, venCol:3, fatCol:4, kind:'vendas'},
+  {key:'ig_hire', resumo:'IG Hire', nome:'Instagram Hire', sub:'perfil Hire', ic:'💼', gid:'885821366', data:0, invCol:1, invCur:'USD', realCol:5, venCol:3, fatCol:4, kind:'vendas'},
+  {key:'ig_int', resumo:'IG Internacional', nome:'IG Internacional', sub:'distribuição fora', ic:'🌎', gid:'734270876', data:0, invCol:1, invCur:'USD', realCol:5, venCol:3, fatCol:4, kind:'vendas'},
+  {key:'yt_malu', resumo:'Youtube Malu', nome:'YouTube Malu', sub:'canal principal', ic:'▶️', gid:'886782969', data:0, invCol:2, invCur:'USD', realCol:5, venCol:3, fatCol:4, kind:'vendas'},
+  {key:'yt_hire', resumo:'Youtube Hire', nome:'YouTube Hire', sub:'canal Hire', ic:'▶️', gid:'609207700', data:0, invCol:2, invCur:'USD', realCol:-1, venCol:6, fatCol:7, kind:'vendas'},
+  {key:'site', resumo:'Site', nome:'Site', sub:'pesquisa / busca', ic:'🔎', gid:'712798928', data:0, invCol:2, invCur:'USD', realCol:6, venCol:4, fatCol:5, leadCol:3, kind:'vendas'},
+  {key:'webinar', resumo:'Webinar', nome:'Webinário', sub:'masterclass', ic:'🎥', gid:'622221446', data:0, invCol:11, invCur:'BRL', realCol:11, venCol:14, fatCol:-1, leadCol:8, kind:'vendas'},
+  {key:'fase2', resumo:'Fase 2', nome:'Fase 2', sub:'reconhecimento', ic:'🔁', gid:'1547391367', data:0, invCol:4, invCur:'BRL', realCol:4, venCol:11, fatCol:-1, leadCol:7, kind:'vendas'},
+  {key:'hirex', resumo:'Hire-x', nome:'Hire-X', sub:'raio-X LinkedIn', ic:'🧭', gid:'461029972', data:0, invCol:4, invCur:'BRL', realCol:4, venCol:-1, fatCol:-1, leadCol:7, kind:'vendas'},
+  {key:'hirex_leads', resumo:'HireX leads', nome:'Hire-X Leads', sub:'cadastro', ic:'🧭', gid:'426378124', data:0, invCol:4, invCur:'BRL', realCol:4, venCol:10, fatCol:11, leadCol:7, kind:'vendas'},
+  {key:'latam', resumo:'Leads Latam', nome:'LATAM', sub:'Get Hired LATAM', ic:'🌐', gid:'35606429', data:0, invCol:11, invCur:'BRL', realCol:11, venCol:-1, fatCol:-1, leadCol:8, kind:'vendas'},
+  {key:'eb_cr', resumo:'Ebook CR', nome:'Ebook Carreira Remota', sub:'distribuição', ic:'📘', gid:'421742107', data:0, invCol:2, invCur:'USD', realCol:6, venCol:4, fatCol:5, leadCol:3, kind:'vendas'},
+  {key:'eb_7', resumo:'Ebook 7 erros', nome:'Ebook 7 Erros', sub:'distribuição', ic:'📕', gid:'998637891', data:0, invCol:2, invCur:'USD', realCol:6, venCol:4, fatCol:5, leadCol:3, kind:'vendas'},
+  {key:'eb_5', resumo:'Ebook 5 op', nome:'Ebook 5 Oportunidades', sub:'distribuição', ic:'📗', gid:'342343016', data:0, invCol:2, invCur:'USD', realCol:6, venCol:4, fatCol:5, leadCol:3, kind:'vendas'},
+  {key:'eb_10', resumo:'Ebook 10 empresas', nome:'Ebook 10 Empresas', sub:'distribuição', ic:'📙', gid:'1134860973', data:0, invCol:2, invCur:'BRL', realCol:-1, venCol:4, fatCol:5, leadCol:3, kind:'vendas'},
+  {key:'eb_cm', resumo:'Ebook CM', nome:'Ebook CM', sub:'distribuição', ic:'📓', gid:'1219913654', data:0, invCol:11, invCur:'BRL', realCol:11, venCol:-1, fatCol:-1, leadCol:8, kind:'vendas'},
+  {key:'vv_malu', resumo:'Video View', nome:'Video View Malu', sub:'reconhecimento', ic:'👁️', gid:'1686723656', data:0, invCol:5, invCur:'BRL', realCol:5, venCol:-1, fatCol:-1, kind:'recon'},
+  {key:'vv_hire', resumo:'Video View Hire', nome:'Video View Hire', sub:'reconhecimento', ic:'👁️', gid:'2120881560', data:0, invCol:5, invCur:'BRL', realCol:5, venCol:-1, fatCol:-1, kind:'recon'},
+  {key:'corredor', resumo:'Corredor', nome:'Corredor', sub:'reconhecimento', ic:'🚪', gid:'926874531', data:0, invCol:5, invCur:'BRL', realCol:5, venCol:-1, fatCol:-1, kind:'recon'},
+  {key:'ugc', resumo:'UGC', nome:'UGC', sub:'reconhecimento', ic:'🎬', gid:'1416665174', data:0, invCol:4, invCur:'BRL', realCol:4, venCol:11, fatCol:12, kind:'vendas'},
+  {key:'ig_combo', resumo:'IG Hire Combo', nome:'IG Hire Combo', sub:'combo', ic:'💼', gid:'1462106804', data:0, invCol:1, invCur:'USD', realCol:-1, venCol:-1, fatCol:-1, kind:'recon'}
+];
+const BYKEY={}; FUNIS.forEach(f=>BYKEY[f.key]=f);
 
-// ---- gviz CSV (headers=0 pra não colar linhas mescladas) ----
-function gvizCSV(sid,gid){
+function gviz(sid,gid){
   const url='https://docs.google.com/spreadsheets/d/'+sid+'/gviz/tq?tqx=out:csv&headers=0&gid='+gid+'&_cb='+Date.now();
-  return fetch(url).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); }).then(parseCSV);
+  return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(parseCSV);
 }
-function parseCSV(txt){
-  const rows=[]; let row=[], cur='', q=false;
-  for(let i=0;i<txt.length;i++){ const c=txt[i];
-    if(q){ if(c=='"'){ if(txt[i+1]=='"'){cur+='"';i++;} else q=false; } else cur+=c; }
-    else { if(c=='"') q=true; else if(c==','){ row.push(cur); cur=''; }
-      else if(c=='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; }
-      else if(c=='\r'){} else cur+=c; } }
-  if(cur!==''||row.length){ row.push(cur); rows.push(row); }
-  return rows;
-}
-// "US$ 8.038,94" / "R$ 492.077,73" / "8,94x" / "R$ 3.100" -> número
-function num(s){ if(s==null) return 0; s=(''+s).trim(); if(!s||s==='—') return 0;
-  s=s.replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isNaN(n)?0:n; }
-const BRL=n=>'R$ '+(+n).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
-const USD=n=>'US$ '+(+n).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+function parseCSV(t){const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c=='"'){if(t[i+1]=='"'){cur+='"';i++;}else q=false;}else cur+=c;}
+    else{if(c=='"')q=true;else if(c==','){row.push(cur);cur='';}
+      else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+      else if(c=='\r'){}else cur+=c;}}
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}return rows;}
+function num(s){if(s==null)return 0;s=(''+s).trim();if(!s||s==='—')return 0;
+  s=s.replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isNaN(n)?0:n;}
+const BRL=n=>'R$ '+Math.round(+n).toLocaleString('pt-BR');
+const USD=n=>'US$ '+Math.round(+n).toLocaleString('pt-BR');
 const XRO=n=>(+n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'x';
-function roasCls(r){ if(r==null) return 'r-na'; if(r>=3) return 'r-good'; if(r>=1) return 'r-warn'; return 'r-bad'; }
+const INT=n=>Math.round(+n).toLocaleString('pt-BR');
+function roasCls(r){if(r==null)return '';if(r>=3)return 'good';if(r>=1)return 'warn';return 'bad';}
+const MES_ABV=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function mesKey(s){s=(''+s).trim();const m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if(!m)return null;let y=m[3];if(y.length==2)y='20'+y;return y+'-'+m[2].padStart(2,'0');}
+function mesLbl(mm){const i=parseInt(mm,10)-1;return MES_ABV[i]||mm;}
 
-let MESES=[], FUNIS=[], VERBA={}, _chart=null, _sort={k:'fat',dir:-1};
+let MESES=[], FUNTOT={}, VERBA={}, _mesChart=null, _detailCache={};
 
-function showErr(m){ const e=document.getElementById('err'); e.textContent='Erro: '+m; e.style.display='block'; }
+function showErr(m){const e=document.getElementById('errorBanner');e.textContent='Erro ao carregar: '+m;e.style.display='block';}
+function set(id,txt,cls){const e=document.getElementById(id);e.innerHTML=txt;e.className='v'+(cls?' '+cls:'');}
 
-async function load(){
-  try{
-    const [resumo, origem] = await Promise.all([ gvizCSV(UNIF,GID_RESUMO), gvizCSV(ROAS_SID,GID_ORIGEM) ]);
-    // --- verba por origem ---
-    VERBA={};
-    for(const r of origem){ const a=(r[0]||'').trim();
-      if(a.toLowerCase().startsWith('origem:')){
-        const nome=a.replace(/origem:/i,'').trim().toLowerCase();
-        const funil=ORIGEM_FUNIL[nome]; if(funil) VERBA[funil]=num(r[13]);
-      } }
-    // --- Resumo: por mês e por funil ---
-    MESES=[]; FUNIS=[]; let mode='';
-    for(const r of resumo){ const a=(r[0]||'').trim();
-      if(a==='Mês'){ mode='mes'; continue; }
-      if(a==='Funil'){ mode='funil'; continue; }
-      if(a==='Total'||a===''){ if(a==='Total') mode=''; continue; }
-      if(mode==='mes'){ MESES.push({mes:a, inv:num(r[1]), fat:num(r[2]), roas:num(r[3])}); }
-      else if(mode==='funil'){ const roasRaw=(r[3]||'').trim();
-        FUNIS.push({funil:a, inv:num(r[1]), fat:num(r[2]), roas: roasRaw==='—'?null:num(r[3]), verba:VERBA[a]??null}); }
-    }
-    // KPIs (ano)
-    const tInv=FUNIS.reduce((s,f)=>s+f.inv,0), tFat=FUNIS.reduce((s,f)=>s+f.fat,0);
-    document.getElementById('kInv').innerHTML=USD(tInv);
-    document.getElementById('kFat').innerHTML=BRL(tFat);
-    const roasAno = tInv>0 ? tFat/(tInv*5.16) : 0;
-    const kr=document.getElementById('kRoas'); kr.textContent=XRO(roasAno); kr.className='v '+roasCls(roasAno);
-    renderChart(); renderTable();
-    document.getElementById('upd').textContent='Atualizado '+new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-  }catch(e){ showErr(e.message); console.error(e); }
+async function loadMain(){
+  const [resumo,origem]=await Promise.all([gviz(UNIF,GID_RESUMO),gviz(ROAS_SID,GID_ORIGEM)]);
+  VERBA={};
+  for(const r of origem){const a=(r[0]||'').trim();
+    if(a.toLowerCase().startsWith('origem:')){const nome=a.replace(/origem:/i,'').trim().toLowerCase();
+      const f=ORIGEM_FUNIL[nome];if(f)VERBA[f]=num(r[13]);}}
+  MESES=[];FUNTOT={};let mode='';
+  for(const r of resumo){const a=(r[0]||'').trim();
+    if(a==='Mês'){mode='mes';continue;}
+    if(a==='Funil'){mode='funil';continue;}
+    if(a==='Total'){mode='';continue;}
+    if(a===''){continue;}
+    if(mode==='mes'){MESES.push({mes:a,inv:num(r[1]),fat:num(r[2]),roas:num(r[3])});}
+    else if(mode==='funil'){const rr=(r[3]||'').trim();FUNTOT[a]={inv:num(r[1]),fat:num(r[2]),roas:rr==='—'?null:num(r[3])};}}
+  renderGeral();
+  document.getElementById('lastUpdate').textContent='Atualizado '+new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  aggregateVendas();
+}
+
+function tInvUSD(){return Object.values(FUNTOT).reduce((s,f)=>s+f.inv,0);}
+function tFat(){return Object.values(FUNTOT).reduce((s,f)=>s+f.fat,0);}
+
+function renderGeral(){
+  const invUSD=tInvUSD(), invR=invUSD*RATE, fat=tFat(), roas=invR>0?fat/invR:0;
+  set('kInv',BRL(invR),'sm'); set('kFat',BRL(fat),'sm');
+  const kr=document.getElementById('kRoas');kr.textContent=XRO(roas);kr.className='v '+roasCls(roas);
+  document.getElementById('geralSub').textContent='· investido '+USD(invUSD)+' ≈ '+BRL(invR);
+  buildTabs(); renderChart(); renderRank(); renderCards();
+}
+
+function buildTabs(){
+  const bar=document.getElementById('tabBar');
+  [...bar.querySelectorAll('.hf-tab[data-tab]')].forEach(b=>{if(b.dataset.tab!=='geral')b.remove();});
+  const arch=document.getElementById('btnArch');
+  const ordered=FUNIS.filter(f=>FUNTOT[f.resumo]).sort((a,b)=>FUNTOT[b.resumo].fat-FUNTOT[a.resumo].fat);
+  ordered.forEach(f=>{const t=FUNTOT[f.resumo];const isArch=(t.fat||0)<=0;
+    const btn=document.createElement('button');
+    btn.className='hf-tab'+(isArch?' hf-tab-arch':'');btn.dataset.tab=f.key;btn.textContent=f.nome;
+    btn.onclick=()=>setTab(btn);bar.insertBefore(btn,arch);});
 }
 
 function renderChart(){
-  const cv=document.getElementById('mesChart'); if(!cv||!MESES.length) return;
-  const css=getComputedStyle(document.documentElement);
-  const violet=css.getPropertyValue('--violet2').trim(), muted=css.getPropertyValue('--muted').trim(),
-        grid=css.getPropertyValue('--border').trim(), fg=css.getPropertyValue('--fg').trim();
-  _chart=new Chart(cv,{ data:{ labels:MESES.map(m=>m.mes.slice(0,3)),
+  const cv=document.getElementById('mesChart');if(!cv||!MESES.length)return;
+  if(_mesChart){_mesChart.destroy();_mesChart=null;}
+  _mesChart=new Chart(cv,{data:{labels:MESES.map(m=>m.mes.slice(0,3)),
     datasets:[
-      {type:'bar', label:'Faturamento (R$)', data:MESES.map(m=>m.fat), backgroundColor:violet, borderRadius:5, yAxisID:'y', order:2},
-      {type:'line', label:'ROAS', data:MESES.map(m=>m.roas), borderColor:muted, backgroundColor:muted, tension:.3, yAxisID:'y1', order:1, pointRadius:3}
+      {type:'bar',label:'Faturamento',data:MESES.map(m=>m.fat),backgroundColor:'#8b5cf6',borderRadius:5,yAxisID:'y',order:2},
+      {type:'line',label:'ROAS',data:MESES.map(m=>m.roas),borderColor:'#c4f135',backgroundColor:'#c4f135',tension:.3,yAxisID:'y1',order:1,pointRadius:3}
     ]},
-    options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{labels:{color:fg,boxWidth:12,font:{size:11}}},
-        tooltip:{callbacks:{label:c=>c.dataset.yAxisID==='y1'?('ROAS '+XRO(c.parsed.y)):('R$ '+c.parsed.y.toLocaleString('pt-BR',{maximumFractionDigits:0}))}} },
-      scales:{
-        y:{position:'left', grid:{color:grid}, ticks:{color:muted, callback:v=>'R$'+(v/1000)+'k', font:{size:10}}},
-        y1:{position:'right', grid:{display:false}, ticks:{color:muted, callback:v=>v+'x', font:{size:10}}},
-        x:{grid:{display:false}, ticks:{color:muted, font:{size:10}}} } } });
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#cdbce6',boxWidth:12,font:{size:11}}},
+        tooltip:{callbacks:{label:c=>c.dataset.yAxisID==='y1'?('ROAS '+XRO(c.parsed.y)):('R$ '+c.parsed.y.toLocaleString('pt-BR',{maximumFractionDigits:0}))}}},
+      scales:{y:{position:'left',grid:{color:'#2a2333'},ticks:{color:'#948ba6',callback:v=>'R$'+(v/1000)+'k',font:{size:10}}},
+        y1:{position:'right',grid:{display:false},ticks:{color:'#948ba6',callback:v=>v+'x',font:{size:10}}},
+        x:{grid:{display:false},ticks:{color:'#948ba6',font:{size:10}}}}}});
 }
 
-function renderTable(){
-  const tb=document.getElementById('funilBody'); const arr=[...FUNIS];
-  const k=_sort.k, d=_sort.dir;
-  arr.sort((a,b)=>{ let x=a[k],y=b[k];
-    if(k==='funil'){ return d*(''+x).localeCompare(''+y); }
-    x=x==null?-1:x; y=y==null?-1:y; return d*(x-y); });
-  tb.innerHTML = arr.map(f=>{
-    const z = f.fat===0 && f.inv===0 ? ' zero':'';
-    const verba = f.verba==null?'<span class="dim">—</span>':BRL(f.verba);
-    const roas = f.roas==null?'<span class="r-na">—</span>':('<span class="roas '+roasCls(f.roas)+'">'+XRO(f.roas)+'</span>');
-    return '<tr class="'+z.trim()+'"><td class="funil">'+f.funil+'</td><td>'+verba+'</td><td>'+USD(f.inv)+'</td><td>'+BRL(f.fat)+'</td><td>'+roas+'</td></tr>';
-  }).join('');
+function renderRank(){
+  const arr=FUNIS.filter(f=>FUNTOT[f.resumo]&&FUNTOT[f.resumo].roas!=null&&FUNTOT[f.resumo].fat>0)
+    .map(f=>({nome:f.nome,roas:FUNTOT[f.resumo].roas})).sort((a,b)=>b.roas-a.roas).slice(0,8);
+  const max=Math.max(...arr.map(a=>a.roas),1);
+  document.getElementById('rankBox').innerHTML=arr.map((a,i)=>
+    '<div class="rank-row"><span class="rank-n">'+(i+1)+'</span><span class="rank-nm">'+a.nome+'</span>'
+    +'<span class="rank-v '+roasCls(a.roas)+'">'+XRO(a.roas)+'</span>'
+    +'<span class="rank-bar"><i style="width:'+Math.max(4,a.roas/max*100)+'%"></i></span></div>').join('')
+    ||'<div class="muted center">sem dados</div>';
 }
 
-document.querySelectorAll('#funilTable th[data-k]').forEach(th=>{
-  const k=th.dataset.k; if(k==='funil') return;
-  th.addEventListener('click',()=>{ _sort = _sort.k===k ? {k,dir:-_sort.dir} : {k,dir:-1}; renderTable(); });
-});
+function renderCards(){
+  const ordered=FUNIS.filter(f=>FUNTOT[f.resumo]).sort((a,b)=>FUNTOT[b.resumo].fat-FUNTOT[a.resumo].fat);
+  document.getElementById('cardGrid').innerHTML=ordered.map(f=>{
+    const t=FUNTOT[f.resumo];const invR=t.inv*RATE;const isArch=(t.fat||0)<=0;
+    const rc=roasCls(t.roas);const verba=VERBA[f.resumo];
+    return '<div class="fc'+(isArch?' arch':'')+'" onclick="openFunil(\''+f.key+'\')">'
+      +'<div class="fc-head"><div class="fc-ic">'+f.ic+'</div><div class="fc-name">'+f.nome+'<small>'+f.sub+'</small></div></div>'
+      +'<div class="fc-mets">'
+        +'<div><div class="fc-ml">Investido</div><div class="fc-mv">'+BRL(invR)+'</div></div>'
+        +'<div><div class="fc-ml">Faturamento</div><div class="fc-mv">'+BRL(t.fat)+'</div></div>'
+      +'</div>'
+      +'<div class="fc-foot"><div><div class="fc-fl">Verba/mês</div><div class="fc-big">'+(verba!=null?BRL(verba):'<span class="muted">—</span>')+'</div>'
+        +'<div class="fc-verba">investido '+USD(t.inv)+'</div></div>'
+        +'<div class="fc-roas '+rc+'"><div class="fc-rv">'+(t.roas==null?'—':XRO(t.roas))+'</div><div class="fc-rl">ROAS</div></div></div>'
+      +'</div>';
+  }).join('')||'<div style="grid-column:1/-1" class="center muted">sem dados</div>';
+}
 
-load();
+async function aggregateVendas(){
+  let totV=0, ok=false;
+  const alvo=FUNIS.filter(f=>f.kind==='vendas'&&f.venCol>=0&&FUNTOT[f.resumo]);
+  await Promise.all(alvo.map(async f=>{
+    try{const rows=_detailCache[f.key]||(_detailCache[f.key]=await gviz(UNIF,f.gid));let v=0;
+      for(const r of rows){if(!mesKey(r[f.data]))continue;v+=num(r[f.venCol]);}
+      totV+=v;ok=true;}catch(e){}
+  }));
+  if(!ok){['kVen','kTic','kCac'].forEach(id=>document.getElementById(id).innerHTML='<span class="muted">—</span>');return;}
+  const fat=tFat(), invR=tInvUSD()*RATE;
+  set('kVen',INT(totV)); set('kTic',totV>0?BRL(fat/totV):'—','sm'); set('kCac',totV>0?BRL(invR/totV):'—','sm');
+}
+
+function setTab(btn){
+  [...document.querySelectorAll('.hf-tab[data-tab]')].forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const tab=btn.dataset.tab;
+  if(tab==='geral'){document.getElementById('viewGeral').style.display='';document.getElementById('viewFunil').style.display='none';
+    if(_mesChart)_mesChart.resize();return;}
+  document.getElementById('viewGeral').style.display='none';
+  document.getElementById('viewFunil').style.display='';
+  renderFunil(tab);
+}
+function openFunil(key){const btn=document.querySelector('.hf-tab[data-tab="'+key+'"]');
+  if(btn){if(btn.classList.contains('hf-tab-arch'))document.body.classList.add('show-arch');setTab(btn);window.scrollTo({top:0,behavior:'smooth'});}}
+
+async function renderFunil(key){
+  const f=BYKEY[key], t=FUNTOT[f.resumo]||{inv:0,fat:0,roas:null};
+  const v=document.getElementById('viewFunil');
+  const invR=t.inv*RATE, verba=VERBA[f.resumo];
+  v.innerHTML='<div class="lead">'+f.ic+' '+f.nome+' <small>'+f.sub+'</small></div>'
+    +'<div class="strip" style="grid-template-columns:repeat(4,1fr)">'
+      +'<div class="cell"><div class="k">Investido (ano)</div><div class="v sm">'+BRL(invR)+'</div></div>'
+      +'<div class="cell"><div class="k">Faturamento</div><div class="v sm">'+BRL(t.fat)+'</div></div>'
+      +'<div class="cell"><div class="k">Verba/mês</div><div class="v sm">'+(verba!=null?BRL(verba):'—')+'</div></div>'
+      +'<div class="cell"><div class="k">ROAS</div><div class="v '+roasCls(t.roas)+'">'+(t.roas==null?'—':XRO(t.roas))+'</div></div>'
+    +'</div>'
+    +'<div class="lead mt">Mês a mês <small>agregado da aba do funil</small></div>'
+    +'<div id="funilDetail"><div class="center muted" style="padding:28px"><span class="spin"></span> carregando detalhe…</div></div>';
+
+  let rows;
+  try{ rows=_detailCache[key]||(_detailCache[key]=await gviz(UNIF,f.gid)); }
+  catch(e){ document.getElementById('funilDetail').innerHTML='<div class="center muted" style="padding:28px">não foi possível carregar o detalhe ('+e.message+')</div>'; return; }
+
+  const by={};
+  for(const r of rows){const mk=mesKey(r[f.data]);if(!mk)continue;
+    const o=by[mk]||(by[mk]={inv:0,ven:0,fat:0,lead:0});
+    if(f.realCol>=0 && (r[f.realCol]||'').trim()) o.inv+=num(r[f.realCol]);
+    else o.inv+=num(r[f.invCol])*(f.invCur==='USD'?RATE:1);
+    if(f.venCol>=0)o.ven+=num(r[f.venCol]);
+    if(f.fatCol>=0)o.fat+=num(r[f.fatCol]);
+    if(f.leadCol>=0)o.lead+=num(r[f.leadCol]);}
+  const keys=Object.keys(by).sort();
+  if(!keys.length){document.getElementById('funilDetail').innerHTML='<div class="center muted" style="padding:28px">sem linhas com data nessa aba</div>';return;}
+
+  const hasVen=f.kind==='vendas'&&f.venCol>=0, hasLead=f.leadCol>=0, hasFat=keys.some(k=>by[k].fat>0);
+  let th='<tr><th>Mês</th><th class="num">Investido</th>';
+  if(hasLead)th+='<th class="num">Leads</th>';
+  if(hasVen)th+='<th class="num">Vendas</th>';
+  if(hasFat)th+='<th class="num">Faturamento</th><th class="num">ROAS</th>';
+  th+='</tr>';
+  let tot={inv:0,ven:0,fat:0,lead:0};
+  const body=keys.map(k=>{const o=by[k];tot.inv+=o.inv;tot.ven+=o.ven;tot.fat+=o.fat;tot.lead+=o.lead;
+    const [y,mm]=k.split('-');const lbl=mesLbl(mm)+'/'+y.slice(2);
+    const roas=o.inv>0&&o.fat>0?o.fat/o.inv:null;
+    let tr='<tr><td>'+lbl+'</td><td class="num">'+BRL(o.inv)+'</td>';
+    if(hasLead)tr+='<td class="num">'+(o.lead?INT(o.lead):'·')+'</td>';
+    if(hasVen)tr+='<td class="num">'+(o.ven?INT(o.ven):'·')+'</td>';
+    if(hasFat)tr+='<td class="num">'+(o.fat?BRL(o.fat):'·')+'</td><td class="num '+(roas==null?'':'roas-'+roasCls(roas))+'">'+(roas==null?'·':XRO(roas))+'</td>';
+    return tr+'</tr>';}).join('');
+  const troas=tot.inv>0&&tot.fat>0?tot.fat/tot.inv:null;
+  let trT='<tr class="total"><td>Total</td><td class="num">'+BRL(tot.inv)+'</td>';
+  if(hasLead)trT+='<td class="num">'+INT(tot.lead)+'</td>';
+  if(hasVen)trT+='<td class="num">'+INT(tot.ven)+'</td>';
+  if(hasFat)trT+='<td class="num">'+BRL(tot.fat)+'</td><td class="num '+(troas==null?'':'roas-'+roasCls(troas))+'">'+(troas==null?'·':XRO(troas))+'</td>';
+  trT+='</tr>';
+  let extra='';
+  if(f.kind==='recon')extra='<div class="note">Funil de reconhecimento — sem venda direta; a verba entra pra alimentar os perfis e a retenção.</div>';
+  else if(hasVen&&!hasFat)extra='<div class="note">Vendas vêm do CRM/Hotmart; o faturamento consolidado do ano está no card acima (aba Resumo).</div>';
+  const invNote=f.realCol>=0?'coluna "Em real" (R$) da aba':'coluna de investido'+(f.invCur==='USD'?' × 5,16 (US$→R$)':' (R$)');
+  document.getElementById('funilDetail').innerHTML='<div class="tbl-wrap"><table class="tbl"><thead>'+th+'</thead><tbody>'+body+trT+'</tbody></table></div>'+extra
+    +'<div class="note">Investido no detalhe: '+invNote+'. Os totais oficiais do funil são os do topo (Resumo, reconciliado com Hotmart).</div>';
+}
+
+function toggleArchived(){document.body.classList.toggle('show-arch');
+  document.getElementById('btnArch').textContent=document.body.classList.contains('show-arch')?'ocultar':'arquivados';}
+
+function refreshLive(){const b=document.getElementById('btnRefresh');b.classList.add('loading');
+  _detailCache={};loadMain().catch(e=>showErr(e.message)).finally(()=>b.classList.remove('loading'));}
+
+document.getElementById('footNote').innerHTML='Versão de teste paralela — <b>não substitui a dash atual</b>. Estratégia/Audiência e as anotações/chat da dash oficial não estão aqui (dependem de outras planilhas). Fonte: Funis Unificado + ROAS por Origem.';
+loadMain().catch(e=>{showErr(e.message);console.error(e);});
 </script>
 </body>
 </html>
