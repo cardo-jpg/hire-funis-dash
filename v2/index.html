@@ -201,8 +201,9 @@ const FUNIS=[
 ];
 const BYKEY={}; FUNIS.forEach(f=>BYKEY[f.key]=f);
 
+// export?format=csv lê a GRADE CRUA (ignora filtros da aba); gviz respeitava um filtro e só trazia dez/2026.
 function gviz(sid,gid){
-  const url='https://docs.google.com/spreadsheets/d/'+sid+'/gviz/tq?tqx=out:csv&headers=0&gid='+gid+'&_cb='+Date.now();
+  const url='https://docs.google.com/spreadsheets/d/'+sid+'/export?format=csv&gid='+gid+'&_c='+Date.now();
   return fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(parseCSV);
 }
 function parseCSV(t){const rows=[];let row=[],cur='',q=false;
