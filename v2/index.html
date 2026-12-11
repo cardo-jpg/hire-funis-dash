@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Funis Hire · v2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f6f4fb; --surface:#ffffff; --surface2:#f1eefa; --border:#e6e1f0;
+    --fg:#1b1726; --muted:#6b6480; --violet:#6d4bdb; --violet2:#8b6dff;
+    --good:#1b9e63; --warn:#b6820a; --bad:#d4553c; --chip:#ece7fb;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+    --bg:#0e0b16; --surface:#171324; --surface2:#1e1830; --border:#2a2440;
+    --fg:#ece9f5; --muted:#9a93ad; --violet:#8b6dff; --violet2:#b9a5ff;
+    --good:#34d399; --warn:#fbbf24; --bad:#f0806a; --chip:#231d38;
+    color-scheme:dark;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0e0b16; --surface:#171324; --surface2:#1e1830; --border:#2a2440;
+    --fg:#ece9f5; --muted:#9a93ad; --violet:#8b6dff; --violet2:#b9a5ff;
+    --good:#34d399; --warn:#fbbf24; --bad:#f0806a; --chip:#231d38;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--bg); color:var(--fg); margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;
+    padding-block:22px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));}
+  .wrap{max-width:1040px; margin:0 auto}
+  .top{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px}
+  h1{font-size:1.28rem; margin:0; font-weight:700; letter-spacing:-.01em}
+  .sub{color:var(--muted); font-size:.82rem; margin-top:3px}
+  .pill{display:inline-block; background:var(--chip); color:var(--violet2); font-size:.7rem; font-weight:700;
+    padding:3px 9px; border-radius:999px; letter-spacing:.04em; text-transform:uppercase}
+  .tbtn{background:var(--surface); border:1px solid var(--border); color:var(--muted); border-radius:8px;
+    padding:6px 10px; font-size:.78rem; cursor:pointer}
+  .tbtn:hover{color:var(--fg)}
+  .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:16px 0 8px}
+  .kpi{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 18px}
+  .kpi .l{color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; font-weight:600}
+  .kpi .v{font-size:1.62rem; font-weight:750; margin-top:6px; letter-spacing:-.02em}
+  .kpi .v small{font-size:.8rem; color:var(--muted); font-weight:600}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 18px; margin-top:16px}
+  .card h2{font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 12px; font-weight:700}
+  .chartbox{position:relative; height:260px}
+  table{width:100%; border-collapse:collapse; font-size:.86rem}
+  th,td{padding:9px 10px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; cursor:pointer; user-select:none}
+  th:first-child{cursor:default}
+  tbody tr:hover{background:var(--surface2)}
+  td.funil{font-weight:650}
+  .roas{font-weight:700}
+  .r-good{color:var(--good)} .r-warn{color:var(--warn)} .r-bad{color:var(--bad)} .r-na{color:var(--muted)}
+  .zero{opacity:.5}
+  .dim{color:var(--muted)}
+  .foot{color:var(--muted); font-size:.75rem; margin-top:16px; text-align:center; line-height:1.5}
+  .foot a{color:var(--violet2)}
+  .err{background:#d4553c22; border:1px solid var(--bad); color:var(--bad); padding:10px 14px; border-radius:10px; margin-top:14px; font-size:.85rem; display:none}
+  @media (max-width:560px){ .kpis{grid-template-columns:1fr} .kpi .v{font-size:1.4rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Funis Hire <span class="pill">v2 · fonte nova</span></h1>
+      <div class="sub">Investido em US$ · Faturamento em R$ (CRM) · ROAS = Fat ÷ (Invest × 5,16) · <span id="ano">2026</span></div>
+    </div>
+    <button class="tbtn" id="themeBtn" onclick="toggleTheme()">tema</button>
+  </div>
+
+  <div class="err" id="err"></div>
+
+  <div class="kpis" id="kpis">
+    <div class="kpi"><div class="l">Investido (ano)</div><div class="v" id="kInv">—</div></div>
+    <div class="kpi"><div class="l">Faturamento (ano)</div><div class="v" id="kFat">—</div></div>
+    <div class="kpi"><div class="l">ROAS</div><div class="v" id="kRoas">—</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Por mês · faturamento (R$) × ROAS</h2>
+    <div class="chartbox"><canvas id="mesChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2>Por funil · ano todo <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400">(clique no cabeçalho pra ordenar)</span></h2>
+    <table id="funilTable">
+      <thead><tr>
+        <th data-k="funil">Funil</th>
+        <th data-k="verba">Verba/mês (R$)</th>
+        <th data-k="inv">Investido (US$)</th>
+        <th data-k="fat">Faturamento (R$)</th>
+        <th data-k="roas">ROAS</th>
+      </tr></thead>
+      <tbody id="funilBody"><tr><td colspan="5" class="dim">Carregando…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="foot">
+    <span id="upd"></span><br>
+    Fonte: <a href="https://docs.google.com/spreadsheets/d/1yxoLMyw_x07lLZaUGHslMop--gJsUXLCL9eg_NKwb4c/edit" target="_blank">Funis Unificado</a> (Resumo) +
+    <a href="https://docs.google.com/spreadsheets/d/1tlhRnnvE80t5OYIxYJyN9nLG5M7r-dta5dSIV4jzJ2U/edit" target="_blank">ROAS por Origem</a> (Verba/mês).
+    Versão de teste — não substitui a dash atual.
+  </div>
+</div>
+
+<script>
+const UNIF='1yxoLMyw_x07lLZaUGHslMop--gJsUXLCL9eg_NKwb4c', GID_RESUMO='2036481755';
+const ROAS_SID='1tlhRnnvE80t5OYIxYJyN9nLG5M7r-dta5dSIV4jzJ2U', GID_ORIGEM='1391066940';
+
+// mapeia ORIGEM (planilha de verba) -> nome do Funil (Resumo)
+const ORIGEM_FUNIL = {
+  'site':'Site', 'instagram malu':'IG Malu', 'instagram hire':'IG Hire',
+  'internacional':'IG Internacional', 'youtube malu':'Youtube Malu', 'youtube hire':'Youtube Hire',
+  'ebook carreira remota':'Ebook CR', 'webinar perfil internacional pro':'Webinar',
+  'hire-x':'Hire-x', 'fase 2':'Fase 2', 'fase 2 hire':'Fase 2 Hire'
+};
+
+function toggleTheme(){
+  const r=document.documentElement;
+  const cur=r.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+  const next=cur==='dark'?'light':'dark';
+  r.setAttribute('data-theme',next);
+  try{localStorage.setItem('hf2_theme',next)}catch(e){}
+  if(_chart){ _chart.destroy(); _chart=null; renderChart(); }
+}
+try{ const t=localStorage.getItem('hf2_theme'); if(t) document.documentElement.setAttribute('data-theme',t); }catch(e){}
+
+// ---- gviz CSV (headers=0 pra não colar linhas mescladas) ----
+function gvizCSV(sid,gid){
+  const url='https://docs.google.com/spreadsheets/d/'+sid+'/gviz/tq?tqx=out:csv&headers=0&gid='+gid+'&_cb='+Date.now();
+  return fetch(url).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); }).then(parseCSV);
+}
+function parseCSV(txt){
+  const rows=[]; let row=[], cur='', q=false;
+  for(let i=0;i<txt.length;i++){ const c=txt[i];
+    if(q){ if(c=='"'){ if(txt[i+1]=='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else { if(c=='"') q=true; else if(c==','){ row.push(cur); cur=''; }
+      else if(c=='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; }
+      else if(c=='\r'){} else cur+=c; } }
+  if(cur!==''||row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+// "US$ 8.038,94" / "R$ 492.077,73" / "8,94x" / "R$ 3.100" -> número
+function num(s){ if(s==null) return 0; s=(''+s).trim(); if(!s||s==='—') return 0;
+  s=s.replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isNaN(n)?0:n; }
+const BRL=n=>'R$ '+(+n).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+const USD=n=>'US$ '+(+n).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+const XRO=n=>(+n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'x';
+function roasCls(r){ if(r==null) return 'r-na'; if(r>=3) return 'r-good'; if(r>=1) return 'r-warn'; return 'r-bad'; }
+
+let MESES=[], FUNIS=[], VERBA={}, _chart=null, _sort={k:'fat',dir:-1};
+
+function showErr(m){ const e=document.getElementById('err'); e.textContent='Erro: '+m; e.style.display='block'; }
+
+async function load(){
+  try{
+    const [resumo, origem] = await Promise.all([ gvizCSV(UNIF,GID_RESUMO), gvizCSV(ROAS_SID,GID_ORIGEM) ]);
+    // --- verba por origem ---
+    VERBA={};
+    for(const r of origem){ const a=(r[0]||'').trim();
+      if(a.toLowerCase().startsWith('origem:')){
+        const nome=a.replace(/origem:/i,'').trim().toLowerCase();
+        const funil=ORIGEM_FUNIL[nome]; if(funil) VERBA[funil]=num(r[13]);
+      } }
+    // --- Resumo: por mês e por funil ---
+    MESES=[]; FUNIS=[]; let mode='';
+    for(const r of resumo){ const a=(r[0]||'').trim();
+      if(a==='Mês'){ mode='mes'; continue; }
+      if(a==='Funil'){ mode='funil'; continue; }
+      if(a==='Total'||a===''){ if(a==='Total') mode=''; continue; }
+      if(mode==='mes'){ MESES.push({mes:a, inv:num(r[1]), fat:num(r[2]), roas:num(r[3])}); }
+      else if(mode==='funil'){ const roasRaw=(r[3]||'').trim();
+        FUNIS.push({funil:a, inv:num(r[1]), fat:num(r[2]), roas: roasRaw==='—'?null:num(r[3]), verba:VERBA[a]??null}); }
+    }
+    // KPIs (ano)
+    const tInv=FUNIS.reduce((s,f)=>s+f.inv,0), tFat=FUNIS.reduce((s,f)=>s+f.fat,0);
+    document.getElementById('kInv').innerHTML=USD(tInv);
+    document.getElementById('kFat').innerHTML=BRL(tFat);
+    const roasAno = tInv>0 ? tFat/(tInv*5.16) : 0;
+    const kr=document.getElementById('kRoas'); kr.textContent=XRO(roasAno); kr.className='v '+roasCls(roasAno);
+    renderChart(); renderTable();
+    document.getElementById('upd').textContent='Atualizado '+new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  }catch(e){ showErr(e.message); console.error(e); }
+}
+
+function renderChart(){
+  const cv=document.getElementById('mesChart'); if(!cv||!MESES.length) return;
+  const css=getComputedStyle(document.documentElement);
+  const violet=css.getPropertyValue('--violet2').trim(), muted=css.getPropertyValue('--muted').trim(),
+        grid=css.getPropertyValue('--border').trim(), fg=css.getPropertyValue('--fg').trim();
+  _chart=new Chart(cv,{ data:{ labels:MESES.map(m=>m.mes.slice(0,3)),
+    datasets:[
+      {type:'bar', label:'Faturamento (R$)', data:MESES.map(m=>m.fat), backgroundColor:violet, borderRadius:5, yAxisID:'y', order:2},
+      {type:'line', label:'ROAS', data:MESES.map(m=>m.roas), borderColor:muted, backgroundColor:muted, tension:.3, yAxisID:'y1', order:1, pointRadius:3}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{labels:{color:fg,boxWidth:12,font:{size:11}}},
+        tooltip:{callbacks:{label:c=>c.dataset.yAxisID==='y1'?('ROAS '+XRO(c.parsed.y)):('R$ '+c.parsed.y.toLocaleString('pt-BR',{maximumFractionDigits:0}))}} },
+      scales:{
+        y:{position:'left', grid:{color:grid}, ticks:{color:muted, callback:v=>'R$'+(v/1000)+'k', font:{size:10}}},
+        y1:{position:'right', grid:{display:false}, ticks:{color:muted, callback:v=>v+'x', font:{size:10}}},
+        x:{grid:{display:false}, ticks:{color:muted, font:{size:10}}} } } });
+}
+
+function renderTable(){
+  const tb=document.getElementById('funilBody'); const arr=[...FUNIS];
+  const k=_sort.k, d=_sort.dir;
+  arr.sort((a,b)=>{ let x=a[k],y=b[k];
+    if(k==='funil'){ return d*(''+x).localeCompare(''+y); }
+    x=x==null?-1:x; y=y==null?-1:y; return d*(x-y); });
+  tb.innerHTML = arr.map(f=>{
+    const z = f.fat===0 && f.inv===0 ? ' zero':'';
+    const verba = f.verba==null?'<span class="dim">—</span>':BRL(f.verba);
+    const roas = f.roas==null?'<span class="r-na">—</span>':('<span class="roas '+roasCls(f.roas)+'">'+XRO(f.roas)+'</span>');
+    return '<tr class="'+z.trim()+'"><td class="funil">'+f.funil+'</td><td>'+verba+'</td><td>'+USD(f.inv)+'</td><td>'+BRL(f.fat)+'</td><td>'+roas+'</td></tr>';
+  }).join('');
+}
+
+document.querySelectorAll('#funilTable th[data-k]').forEach(th=>{
+  const k=th.dataset.k; if(k==='funil') return;
+  th.addEventListener('click',()=>{ _sort = _sort.k===k ? {k,dir:-_sort.dir} : {k,dir:-1}; renderTable(); });
+});
+
+load();
+</script>
+</body>
+</html>
