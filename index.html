@@ -2915,10 +2915,12 @@ function _flashSaved(msg){
   t._timer = setTimeout(function(){ t.style.opacity = '0'; }, 1200);
 }
 
-// Verbas em DÓLAR (US$) — tabela passada pela Malu em 02/12/2026. A operação da Hire
-// deixou de olhar R$; a dash é 100% US$. Estes valores JÁ são dólar (não multiplicar).
+// Verbas em DÓLAR (US$) — base da Malu em 02/12/2026, atualizada em 10/12 com a
+// realocação aprovada pelas meninas: Hire-X ($300) → Fase 2 da Hire (pausada),
+// Ebook ($150) → Webinário, e os $100 do próprio Webinário → IG Malu distribuição.
+// A dash é 100% US$. Estes valores JÁ são dólar (não multiplicar).
 const _BUDGET_FIXO = {
-  'ig_malu':          200,   // IG Malu distribuição
+  'ig_malu':          300,   // IG Malu distribuição (era 200; +100 do webinário)
   'Video View Malu':  285,   // Fase 1 Malu (reconhecimento)
   'fase2':            200,   // Fase 2 Malu (WhatsApp recon)
   'ig_hire':          540,   // IG Hire BR
@@ -2926,10 +2928,10 @@ const _BUDGET_FIXO = {
   'youtube':          350,   // YouTube Malu (inscritos)
   'youtube hire':     145,   // YouTube Hire
   'vv_hire':          300,   // Fase 1 Hire (perfil)
-  'eb_cr':            150,   // Ebook Carreira Remota
-  'hire_x':           300,   // Hire-X
+  'eb_cr':              0,   // Ebook Carreira Remota — pausado 10/12 (verba → Webinário)
+  'hire_x':             0,   // Hire-X — pausado 10/12 (verba → Fase 2 da Hire)
   'site':             150,   // Site
-  'webinar':          100,   // Webinário
+  'webinar':          150,   // Webinário (era 100; +150 do ebook, −100 p/ IG Malu)
 };
 
 // Budget de um canal: valor fixado no código tem prioridade; senão, planilha
