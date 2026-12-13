@@ -1214,7 +1214,6 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
       <button class="btn-refresh" id="btnRefresh" onclick="refreshLive()">
         <span id="refreshIcon">↻</span> Atualizar
       </button>
-      <button class="btn-refresh" id="btnFonte" onclick="toggleFonte()" title="Fonte dos dados. 'atual' = planilhas de hoje (padrão). 'nova' = planilha Unificada (só o dinheiro). Reversível a qualquer momento." style="opacity:.45;font-size:.72rem">fonte: atual</button>
     </div>
   </div>
 
@@ -1826,7 +1825,9 @@ const GIDS = {
 // 'nova'  = planilha UNIFICADA (só o DINHEIRO: investido/vendas/faturamento/ROAS).
 // Default 'atual' → comportamento idêntico ao de antes. Backup: branch git
 // `backup-fonte-antiga` / tag `pre-swap-fonte`.
-let DATA_SOURCE = (() => { try { return localStorage.getItem('hf_src') || 'atual'; } catch(e){ return 'atual'; } })();
+// Fonte travada na UNIFICADA (histórico completo do ano). O seletor atual/nova foi removido.
+// Reversível: branch git `backup-fonte-antiga` / tag `pre-swap-fonte`.
+const DATA_SOURCE = 'nova';
 const UNIF_SID = '1yxoLMyw_x07lLZaUGHslMop--gJsUXLCL9eg_NKwb4c';
 // As abas da Unificada têm FILTRO que o gviz respeita (só traz dez/2026). O endpoint
 // export?format=csv lê a GRADE CRUA ignorando o filtro → histórico completo. CORS ok.
@@ -1889,17 +1890,6 @@ async function _prefetchNovaMoney(){
   return out;
 }
 function _applyNovaMoney(f, m){ if (f && m){ f.investido=m.investido; f.vendas=m.vendas; f.faturamento=m.faturamento; f.roas=m.roas; } }
-function _syncFonteBtn(){ const b=document.getElementById('btnFonte'); if(!b) return;
-  b.textContent='fonte: '+DATA_SOURCE; const on=DATA_SOURCE==='nova';
-  b.style.opacity=on?'1':'.45'; b.style.color=on?'#c4f135':''; b.style.borderColor=on?'#c4f135':''; }
-function toggleFonte(){
-  DATA_SOURCE = (DATA_SOURCE==='nova' ? 'atual' : 'nova');
-  try { localStorage.setItem('hf_src', DATA_SOURCE); } catch(e){}
-  _syncFonteBtn();
-  _gvizCache = {}; // força refetch da fonte atual também
-  if (typeof loadCurrent === 'function') loadCurrent();
-}
-document.addEventListener('DOMContentLoaded', _syncFonteBtn);
 
 let _gvizCache = {};
 let _gvizSeq = 0;
@@ -2766,13 +2756,40 @@ async function loadGeral() {
 
   try {
     _resetRange();
-    const [tMalu, tHire, tInt, tYt, t7, tcr, tSite] = await Promise.all([
+    // ⚡ Dispara TODAS as buscas de rede de uma vez (concorrentes). Antes cada funil
+    // carregava em série (await um após o outro) — era o que deixava a Geral lenta.
+    const _cb = Date.now();
+    const SHEET_HX = '1kD8zq5vehWWTdse9BMJj3ra4A5jZzAwC71vAUhcnXWI';
+    const pBase = Promise.all([
       gvizLoad(GIDS.ig_malu), gvizLoad(GIDS.ig_hire),
       gvizLoadFrom(SHEET_ID, 'sheet=IG%20Internacional'),
       gvizLoad(GIDS.youtube),
       gvizLoad(GIDS.eb_7erros), gvizLoad(GIDS.eb_cr),
       gvizLoad(GIDS.site_camp),
     ]);
+    const pSeg = Promise.all([
+      gvizLoadFrom(SEG_SHEET_ID, 'sheet=HIRE'),
+      gvizLoadFrom(SEG_SHEET_ID, 'sheet=MALU'),
+      gvizLoadFrom(SEG_SHEET_ID, 'sheet=INTERNACIONAL'),
+    ]);
+    const pStract = Promise.all([
+      _loadAnalisesRows(ANALISES_TABS.ebook7,      { inv:'Custo real', leads:'Leads' }),
+      _loadAnalisesRows(ANALISES_TABS.ebookRemoto, { inv:'Custo real', leads:'Leads' }),
+    ]);
+    const pYtHire  = gvizLoad(GIDS.youtube_hire_ads);
+    const pVV      = gvizLoadFrom(SHEET_ID, 'gid=' + GIDS.video_view + '&_cb=' + _cb);
+    const pVVHire  = gvizLoadFrom(SHEET_ID, 'gid=' + GIDS.video_view_hire + '&_cb=' + _cb);
+    const pUGC     = gvizLoadFrom(SHEET_ID, 'gid=631465042&_cb=' + _cb);
+    const pWebinar = gvizLoadFrom(SHEET_HX, 'gid=423386316&_cb=' + _cb);
+    const pLatam   = _loadAnalisesRows(ANALISES_TABS.latam, { inv:'Custo real', leads:'Leads', cli:'Cliques' });
+    const pHireX   = gvizLoadFrom(SHEET_HX, 'gid=1436932728&_cb=' + _cb);
+    const pHireXL  = gvizLoadFrom(SHEET_HX, 'gid=917946028&_cb=' + _cb);
+    const pFase2   = gvizLoadFrom(SHEET_HX, 'gid=1327644415&_cb=' + _cb);
+    const pNova    = _prefetchNovaMoney();
+    // marca como "tratadas" pra não logar unhandled rejection antes do await de cada bloco
+    [pSeg,pStract,pYtHire,pVV,pVVHire,pUGC,pWebinar,pLatam,pHireX,pHireXL,pFase2,pNova].forEach(p => p.catch(() => {}));
+
+    const [tMalu, tHire, tInt, tYt, t7, tcr, tSite] = await pBase;
 
     // Funis de tráfego/audiência — investido = coluna "Em real" (BRL) de cada aba
     const fMalu = aggFunil30(gvRows(tMalu, { investido:_emRealIdx(tMalu,1), vendas:3, faturamento:4 }), false);
@@ -2781,11 +2798,7 @@ async function loadGeral() {
 
     // Seguidores/CPS vêm da planilha "[HIRE] - Seguidores" (abas HIRE/MALU).
     try {
-      const [segHireT, segMaluT, segIntT] = await Promise.all([
-        gvizLoadFrom(SEG_SHEET_ID, 'sheet=HIRE'),
-        gvizLoadFrom(SEG_SHEET_ID, 'sheet=MALU'),
-        gvizLoadFrom(SEG_SHEET_ID, 'sheet=INTERNACIONAL'),
-      ]);
+      const [segHireT, segMaluT, segIntT] = await pSeg;
       // Investido vem da coluna "Em real" da planilha de funis. Seguidores vêm da planilha
       // de Seguidores; CPS = investido "Em real" ÷ seguidores (coerente com o card).
       for (const [f, s] of [[fHire, aggSeg(segHireT)], [fMalu, aggSeg(segMaluT)], [fInt, aggSeg(segIntT)]]){
@@ -2804,10 +2817,7 @@ async function loadGeral() {
     // detalhadas (Ebook 7 Erros / Ebook Remoto), pra os cards baterem com as abas.
     // Vendas/Faturamento/ROAS continuam calculados sobre a planilha de funis.
     try {
-      const [s7, scr] = await Promise.all([
-        _loadAnalisesRows(ANALISES_TABS.ebook7,      { inv:'Custo real', leads:'Leads' }),
-        _loadAnalisesRows(ANALISES_TABS.ebookRemoto, { inv:'Custo real', leads:'Leads' }),
-      ]);
+      const [s7, scr] = await pStract;
       const sumK = (rows, k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
       for (const [f, sr] of [[f7, s7], [fcr, scr]]){
         f.investido = sumK(sr.rows, 'inv');
@@ -2832,7 +2842,7 @@ async function loadGeral() {
       // Investido Dolar (idx2, USD) + Inscritos (idx3). Quantidade (idx6) e Valor (idx7, ja em R$)
       // entram desde 30/11 (1a venda lancada pelo Jose) -> agora calcula ROAS = faturamento(R$) / investido(R$).
       // ATENCAO: idx5 e o STATUS (ENABLED/PAUSED) — os rotulos do gviz vem deslocados, por isso vendas=6/faturamento=7.
-      const rY = gvRows(await gvizLoad(GIDS.youtube_hire_ads), { investido:2, inscritos:3, vendas:6, faturamento:7 });
+      const rY = gvRows(await pYtHire, { investido:2, inscritos:3, vendas:6, faturamento:7 });
       const wY = window30(rY);
       const invY = gvSum(wY.rows,'investido') * YT_USD_BRL;   // USD -> R$
       const vendY = gvSum(wY.rows,'vendas'), fatY = gvSum(wY.rows,'faturamento');
@@ -2844,7 +2854,7 @@ async function loadGeral() {
     // Video View Malu — Investido (US$ -> R$) + Visualizações da aba "Video View"
     let fVV = {};
     try {
-      const rV = gvRows(await gvizLoadFrom(SHEET_ID, 'gid=' + GIDS.video_view + '&_cb=' + Date.now()), { campanha:{i:1,str:true}, investido:5, visualizacoes:7 });
+      const rV = gvRows(await pVV, { campanha:{i:1,str:true}, investido:5, visualizacoes:7 });
       const rVf1 = rV.filter(r => /reconhecimento/i.test(r.campanha || ''));  // só fase 1; a fase 2 (vendas) vive na mesma aba e não entra no card de topo
       const wV = window30(rVf1);
       const invVV = gvSum(wV.rows,'investido') * YT_USD_BRL;   // conta Malu é US$
@@ -2855,7 +2865,7 @@ async function loadGeral() {
     // Fase 1 · Perfil Hire — reconhecimento do PERFIL da Hire (HIRE_FB04). Mesmo layout/aba-modelo da Video View Malu. Conta é US$ -> R$.
     let fVVHire = {};
     try {
-      const rVH = gvRows(await gvizLoadFrom(SHEET_ID, 'gid=' + GIDS.video_view_hire + '&_cb=' + Date.now()), { campanha:{i:1,str:true}, investido:5, visualizacoes:7 });
+      const rVH = gvRows(await pVVHire, { campanha:{i:1,str:true}, investido:5, visualizacoes:7 });
       const rVHf1 = rVH.filter(r => /reconhecimento/i.test(r.campanha || ''));  // só fase 1 (quando a fase 2 chegar, vive na mesma aba e não entra aqui)
       const wVH = window30(rVHf1);
       const invVH = gvSum(wVH.rows,'investido') * YT_USD_BRL;   // conta é US$
@@ -2866,7 +2876,7 @@ async function loadGeral() {
     // UGC Latam — funil de vendas em vídeo (aba UGC do funis). Conta é US$ -> R$.
     let fUGC = {};
     try {
-      const rG = gvRows(await gvizLoadFrom(SHEET_ID, 'gid=631465042&_cb=' + Date.now()), { investido:4, visitas:7, vendas:11, faturamento:12 });
+      const rG = gvRows(await pUGC, { investido:4, visitas:7, vendas:11, faturamento:12 });
       const wG = window30(rG);
       const invU = gvSum(wG.rows,'investido') * YT_USD_BRL;
       const fatU = gvSum(wG.rows,'faturamento') * YT_USD_BRL;
@@ -2878,7 +2888,7 @@ async function loadGeral() {
     // Webinário (Masterclass · cadastros) — fonte própria gid 423386316. "Custo real" (col 11) já é BRL.
     let fWebinar = {};
     try {
-      const rW = gvRows(await gvizLoadFrom('1kD8zq5vehWWTdse9BMJj3ra4A5jZzAwC71vAUhcnXWI', 'gid=423386316&_cb=' + Date.now()),
+      const rW = gvRows(await pWebinar,
         { investido:11, impressoes:6, cliques:7, leads:8, vendas:13, faturamento:14 });
       const wW = window30(rW);
       const invW = gvSum(wW.rows,'investido'), fatW = gvSum(wW.rows,'faturamento'), vendW = gvSum(wW.rows,'vendas');
@@ -2890,7 +2900,7 @@ async function loadGeral() {
     // Ebook Latam — mesma lógica da aba LATAM: leads forçados (pixel trocado) + investido.
     let fLatam = {};
     try {
-      const sl = await _loadAnalisesRows(ANALISES_TABS.latam, { inv:'Custo real', leads:'Leads', cli:'Cliques' });
+      const sl = await pLatam;
       _latamForceLeads(sl.rows);
       fLatam = { investido: sl.rows.reduce((s,r)=>s+(r.inv||0),0), leads: sl.rows.reduce((s,r)=>s+(r.leads||0),0) };
     } catch(e){ console.warn('Ebook Latam indisponível:', e); }
@@ -2901,14 +2911,14 @@ async function loadGeral() {
     // reais vêm por CAPI). Pega o maior nº de leads entre as duas pra não perder os leads já mostrados.
     let fHireX = {};
     try {
-      const rX = gvRows(await gvizLoadFrom('1kD8zq5vehWWTdse9BMJj3ra4A5jZzAwC71vAUhcnXWI', 'gid=1436932728&_cb=' + Date.now()),
+      const rX = gvRows(await pHireX,
         { investido:4, impressoes:5, cliques:6, leads:7, vendas:10, faturamento:11 });
       const wX = window30(rX);
       const invX = gvSum(wX.rows,'investido') * YT_USD_BRL;
       const fatX = gvSum(wX.rows,'faturamento'), vendX = gvSum(wX.rows,'vendas');
       let leadsX = gvSum(wX.rows,'leads');
       try {
-        const rL = gvRows(await gvizLoadFrom('1kD8zq5vehWWTdse9BMJj3ra4A5jZzAwC71vAUhcnXWI', 'gid=917946028&_cb=' + Date.now()), { leads:7 });
+        const rL = gvRows(await pHireXL, { leads:7 });
         const lX = gvSum(window30(rL).rows,'leads');
         if (lX > leadsX) leadsX = lX;
       } catch(e){}
@@ -2920,7 +2930,7 @@ async function loadGeral() {
     // Fase 2 · WhatsApp (recon) — fonte própria gid 1327644415 (conta Malu é US$).
     let fFase2 = {};
     try {
-      const rF2 = gvRows(await gvizLoadFrom('1kD8zq5vehWWTdse9BMJj3ra4A5jZzAwC71vAUhcnXWI', 'gid=1327644415&_cb=' + Date.now()),
+      const rF2 = gvRows(await pFase2,
         { investido:4, impressoes:5, cliques:6, leads:7, vendas:10, faturamento:11 });
       const wF2g = window30(rF2);
       const invF2 = gvSum(wF2g.rows,'investido') * YT_USD_BRL, fatF2 = gvSum(wF2g.rows,'faturamento'), vendF2 = gvSum(wF2g.rows,'vendas');
@@ -2941,7 +2951,7 @@ async function loadGeral() {
     // Usa aggFunil30 (mesma janela/regra da atual); seguidores/leads/budgets ficam intactos.
     if (DATA_SOURCE === 'nova'){
       try {
-        const _nm = await _prefetchNovaMoney();
+        const _nm = await pNova;
         _applyNovaMoney(fMalu, _nm.ig_malu); _applyNovaMoney(fHire, _nm.ig_hire); _applyNovaMoney(fInt, _nm.ig_int);
         _applyNovaMoney(fYt, _nm.youtube); _applyNovaMoney(fSite, _nm.site);
         _applyNovaMoney(f7, _nm.eb_7erros); _applyNovaMoney(fcr, _nm.eb_cr);
@@ -3224,9 +3234,12 @@ function renderVisaoAno(cols){
     if (_geralMesChart){ _geralMesChart.destroy(); _geralMesChart = null; }
     if (_geralMonthly.length){
       const labels = _geralMonthly.map(m => _MES_ABV[parseInt(m.mes.slice(5,7),10)-1] || m.mes);
+      // Destaca o mês selecionado no filtro (escurece os demais) pra ligar o filtro à Visão do ano
+      const _selMes = (() => { const s=document.getElementById('monthPicker'); return (s && s.value && s.value!=='all') ? s.value : null; })();
+      const _barBg = _selMes ? _geralMonthly.map(m => m.mes === _selMes ? '#a855c8' : '#3a2d52') : '#8b5cf6';
       _geralMesChart = new Chart(cv, { data:{ labels,
         datasets:[
-          { type:'bar',  label:'Faturamento (US$)', data:_geralMonthly.map(m=>Math.round(m.fat/USD_FX)), backgroundColor:'#8b5cf6', borderRadius:5, yAxisID:'y', order:2 },
+          { type:'bar',  label:'Faturamento (US$)', data:_geralMonthly.map(m=>Math.round(m.fat/USD_FX)), backgroundColor:_barBg, borderRadius:5, yAxisID:'y', order:2 },
           { type:'line', label:'ROAS', data:_geralMonthly.map(m=>+m.roas.toFixed(2)), borderColor:'#c4f135', backgroundColor:'#c4f135', tension:.3, yAxisID:'y1', order:1, pointRadius:3 },
         ]},
         options:{ responsive:true, maintainAspectRatio:false,
