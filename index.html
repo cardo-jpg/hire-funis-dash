@@ -1243,7 +1243,7 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
   <div id="viewGeral">
 
     <!-- Somatório consolidado (todos os funis, conforme filtro de data) -->
-    <div class="ndg-striplead">Somatório — todos os funis</div>
+    <div class="ndg-striplead" id="geralStripLead">Somatório — todos os funis</div>
     <div class="ndg-strip">
       <div class="ndg-cell"><div class="ndg-k">Investido</div><div class="ndg-v" id="geral_kpiInvestido">—</div></div>
       <div class="ndg-cell"><div class="ndg-k">Faturamento</div><div class="ndg-v" id="geral_kpiFaturamento">—</div></div>
@@ -1267,7 +1267,7 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
     </div>
 
     <!-- Grid de cards por funil -->
-    <div class="ndg-gridlead">Por funil · últimos 30 dias</div>
+    <div class="ndg-gridlead" id="geralGridLead">Por funil · últimos 30 dias</div>
     <div class="ndg-grid" id="geralCols">
       <div style="grid-column:1/-1;text-align:center;color:#948ba6;padding:32px">Carregando…</div>
     </div>
@@ -3264,8 +3264,27 @@ function renderVisaoAno(cols){
   }
 }
 
+// Rótulo do período ativo (mês selecionado, intervalo manual, ou últimos 30 dias)
+function _periodoLabel(){
+  const sel = document.getElementById('monthPicker');
+  if (sel && sel.value && sel.value !== 'all'){
+    const p = sel.value.split('-');
+    return (_MES_ABV[parseInt(p[1],10)-1] || p[1]) + '/' + p[0];
+  }
+  if (_fStart || _fEnd){
+    const a = _fStart ? _fmtDMY(_fStart) : (_dataMin ? _fmtDMY(_dataMin) : '');
+    const b = _fEnd   ? _fmtDMY(_fEnd)   : (_dataMax ? _fmtDMY(_dataMax) : '');
+    return a + ' – ' + b;
+  }
+  return 'últimos 30 dias';
+}
+
 function renderGeral(cols, tot, matrix) {
   _lastGeral = { cols, tot, matrix };  // guarda pra re-render ao editar budget
+  // Rótulos do período ativo (topo + grid) — deixa explícito que os números são do mês filtrado
+  const _pl = _periodoLabel();
+  setEl('geralStripLead', 'Somatório — todos os funis · ' + _pl);
+  setEl('geralGridLead',  'Por funil · ' + _pl);
   // Somatório consolidado (soma de TODOS os funis, já filtrado por data)
   setEl('geral_kpiInvestido',   BRL(tot.investido));
   setEl('geral_kpiFaturamento', BRL(tot.faturamento));
