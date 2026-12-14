@@ -1079,6 +1079,13 @@ body { background: var(--bg); color: var(--text); font-family: -apple-system, Bl
     .ndg-roas.bad{background:rgba(240,128,106,.1);border-color:rgba(240,128,106,.3);} .ndg-roas.bad .ndg-rv{color:#f0806a;}
     .ndg-sub{border-top:1px dashed #372e44;padding-top:14px;display:flex;flex-direction:column;gap:12px;}
     .ndg-st{font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:#b974e6;font-weight:700;}
+    /* sub-bloco compacto (Fase 1 / Ebook Latam) — evita esticar o card */
+    .ndg-submini{border-top:1px dashed var(--line);padding-top:11px;margin-top:2px;display:flex;flex-direction:column;gap:7px;}
+    .ndg-subrow{display:flex;flex-wrap:wrap;gap:3px 18px;align-items:baseline;}
+    .ndg-subrow>span{display:inline-flex;align-items:baseline;gap:5px;}
+    .ndg-subrow .k{font-family:'JetBrains Mono',monospace;font-size:.62rem;letter-spacing:.04em;text-transform:uppercase;color:#a79fb8;font-weight:500;}
+    .ndg-subrow b{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:.95rem;color:#fff;font-variant-numeric:tabular-nums;line-height:1;}
+    .ndg-subrow i{font-style:normal;font-size:.72rem;color:#948ba6;}
 
     /* ===== Visão do ano (gráfico mês a mês + ranking de funis) ===== */
     .hfy-ov{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;}
@@ -3190,13 +3197,15 @@ function funnelCardsHTML(cols, matrix, defs){
       const invTot = (f.investido || 0) + (vv.investido || 0);
       roasShown = (f.faturamento != null && invTot > 0) ? f.faturamento / invTot : f.roas;
       roasLbl = 'ROAS + Fase 1';
-      extra = `<div class="ndg-sub"><div class="ndg-st">Fase 1 · Video View</div>${_ndgPace(_geralBudget(matrix,'Video View Malu'), vv.investido)}<div class="ndg-mets"><div class="ndg-met"><div class="ndg-ml">Visualizações</div><div class="ndg-mv dim">${vv.seguidores!=null?NUM(vv.seguidores):'—'}</div></div><div class="ndg-met"><div class="ndg-ml">Custo / visualização</div><div class="ndg-mv dim">${cpv!=null?BRL(cpv):'—'}</div></div></div></div>`;
+      const _vvBud = _geralBudget(matrix,'Video View Malu');
+      const _vvPct = (_vvBud > 0 && vv.investido != null) ? Math.round(vv.investido/_vvBud*100) : null;
+      extra = `<div class="ndg-submini"><div class="ndg-st">Fase 1 · Video View</div><div class="ndg-subrow"><span><span class="k">Inv</span><b>${BRL(vv.investido)}</b>${_vvPct!=null?` <i>${_vvPct}%</i>`:''}</span><span><span class="k">Views</span><b>${vv.seguidores!=null?NUM(vv.seguidores):'—'}</b></span><span><span class="k">Custo/view</span><b>${cpv!=null?BRL(cpv):'—'}</b></span></div></div>`;
       // Fase 2 · WhatsApp agora é CARD próprio no geral (removida daqui).
     }
     if (key === 'ig_int'){
       const el = cols['ebook_latam'] || {};
       const elCpl = _safeDiv(el.investido, el.leads);
-      extra = `<div class="ndg-sub"><div class="ndg-st">Ebook Latam</div><div class="ndg-pace"><div class="ndg-prow"><span class="ndg-pl">Investido</span><span class="ndg-pr"><b>${BRL(el.investido)}</b></span></div><div class="ndg-prow"><span class="ndg-pr" style="color:#948ba6">à parte do IG Internacional</span><span></span></div></div><div class="ndg-mets"><div class="ndg-met"><div class="ndg-ml">Leads</div><div class="ndg-mv dim">${el.leads!=null?NUM(el.leads):'—'}</div></div><div class="ndg-met"><div class="ndg-ml">Custo por lead</div><div class="ndg-mv dim">${elCpl!=null?BRL(elCpl):'—'}</div></div></div></div>`;
+      extra = `<div class="ndg-submini"><div class="ndg-st">Ebook Latam</div><div class="ndg-subrow"><span><span class="k">Inv</span><b>${BRL(el.investido)}</b> <i>à parte</i></span><span><span class="k">Leads</span><b>${el.leads!=null?NUM(el.leads):'—'}</b></span><span><span class="k">CPL</span><b>${elCpl!=null?BRL(elCpl):'—'}</b></span></div></div>`;
     }
     const foot = (f.faturamento != null) ? `<div class="ndg-foot"><div><div class="ndg-fl">Faturamento</div><div class="ndg-big">${BRL(f.faturamento)}</div><div class="ndg-vend">${NUM(f.vendas)} vendas</div></div><div class="ndg-roas ${_ndgRoasCls(roasShown)}"><div class="ndg-rv">${ROAS(roasShown)}</div><div class="ndg-rl">${roasLbl}</div></div></div>` : '';
     const paused = PAUSED_FUNNELS.has(key);
