@@ -4472,9 +4472,13 @@ function buildSiteData(tKw, tCamp){
   const serie = Object.values(byDay).sort((a,b)=>a.date<b.date?-1:1)
     .map(o => ({ date:o.date, conv:o.leads, cpl: o.leads ? +(o.inv/o.leads).toFixed(2) : null }));
 
+  // Palavras-chave ocultadas da tabela a pedido (pausadas no Google Ads).
+  // Adicionar aqui (minúsculas) pra sumir da lista; não mexe nos totais do funil.
+  const _KW_OCULTAS = new Set(['empresas que levam brasileiros para trabalhar no exterior']);
   // Tabela de palavras-chave — agrega por palavra-chave na janela.
   const byKw = {};
   for (const r of wKw.rows){
+    if (_KW_OCULTAS.has((r.kw||'').trim().toLowerCase())) continue;
     const key = r.kw || '(sem palavra-chave)';
     const o = byKw[key] || (byKw[key] = { keyword:key, investido:0, impressoes:0, cliques:0, leads:0 });
     o.investido += r.investido; o.impressoes += r.impressoes; o.cliques += r.cliques; o.leads += r.leads;
