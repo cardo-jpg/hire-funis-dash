@@ -1869,6 +1869,34 @@ function _novaDate(s){ // dd/mm/yyyy OU yyyy-mm-dd → Date local meia-noite (co
 function _novaNum(s){ s=(s==null?'':''+s).trim(); if(!s) return 0;
   s=s.replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isNaN(n)?0:n; }
 
+// Adaptador: lê uma aba da Unificada via export CSV (grade crua, ignora o filtro do gviz)
+// e devolve no MESMO formato do gviz ({cols:[{label}], rows:[{c:[{v}]}]}), pra a engine do
+// YouTube (buildYoutubeData) usar sem reescrever. Data → "Date(a,m0,d)" (p/ _gvParseDate);
+// colunas numéricas (investido/inscritos/…) → Number; o resto (campanha, ad name, status) → string.
+const _YT_NUMRE = /^(investido|inscritos|conversions?|convers|impress|clicks|cliques|interac|quantidade|valor|vendas|faturamento|cost|custo)/i;
+function _expLoadGviz(gid){
+  return _expLoad(gid).then(raw => {
+    if (!raw || !raw.length) return { cols:[], rows:[] };
+    const header  = (raw[0]||[]).map(h => (h==null?'':''+h).trim());
+    const cols    = header.map(h => ({ label:h }));
+    const numeric = header.map(h => _YT_NUMRE.test(h));
+    const dateIdx = header.findIndex(h => /^(date|data)$/i.test(h));
+    const out = [];
+    for (let i=1;i<raw.length;i++){
+      const r = raw[i]||[];
+      if (!r.some(x => (x==null?'':''+x).trim()!=='')) continue;  // pula linha totalmente vazia
+      const c = header.map((_,idx) => {
+        const cell = r[idx];
+        if (idx===dateIdx){ const d=_novaDate(cell); return { v: d ? ('Date('+d.getFullYear()+','+d.getMonth()+','+d.getDate()+')') : null }; }
+        if (numeric[idx]) return { v: _novaNum(cell) };
+        return { v: cell==null ? null : (''+cell) };
+      });
+      out.push({ c });
+    }
+    return { cols, rows: out };
+  });
+}
+
 // Config por funil na Unificada. invR$: usa realCol ("Em real"/"Custo real", já em R$)
 // se tiver valor; senão invCol × (5.16 se USD). ven/fat = colunas de vendas/faturamento.
 // Só os funis SEM ambiguidade de moeda (coluna "Em real" em R$) entram por ora.
@@ -1884,7 +1912,7 @@ const NOVA_CFG = {
   // Fase 2 e YouTube Hire: conta Malu/Hire em US$ (sem coluna "Em real") → invCol × cotação.
   // Webinar: "Custo real" (col 11) já em R$.
   fase2:        { gid:'1547391367', data:0, realCol:-1, invCol:4,  usd:true,  ven:10, fat:11, leads:7,  hasLeads:true  },
-  youtube_hire: { gid:'609207700',  data:0, realCol:-1, invCol:2,  usd:true,  ven:6,  fat:7,  leads:-1, hasLeads:false },
+  youtube_hire: { gid:'609207700',  data:0, realCol:-1, invCol:2,  usd:true,  ven:6,  fat:7,  leads:3,  hasLeads:true  },  // "leads" aqui = INSCRITOS (col 3)
   webinar:      { gid:'622221446',  data:0, realCol:11, invCol:11, usd:false, ven:13, fat:14, leads:8,  hasLeads:true  },
 };
 async function _novaRows(c){
@@ -2975,8 +3003,12 @@ async function loadGeral() {
         _applyNovaMoney(fMalu, _nm.ig_malu); _applyNovaMoney(fHire, _nm.ig_hire); _applyNovaMoney(fInt, _nm.ig_int);
         _applyNovaMoney(fYt, _nm.youtube); _applyNovaMoney(fSite, _nm.site);
         _applyNovaMoney(f7, _nm.eb_7erros); _applyNovaMoney(fcr, _nm.eb_cr);
-        // Recon c/ venda: dinheiro/ROAS também da Unificada (leads/inscritos seguem do próprio funil).
+        // Recon c/ venda: dinheiro/ROAS também da Unificada.
         _applyNovaMoney(fFase2, _nm.fase2); _applyNovaMoney(fYtHire, _nm.youtube_hire); _applyNovaMoney(fWebinar, _nm.webinar);
+        // Contagens (leads/inscritos) TAMBÉM da Unificada — fonte única, nada mais vem da planilha antiga.
+        if (_nm.fase2   && _nm.fase2.leads   != null) fFase2.leads    = _nm.fase2.leads;
+        if (_nm.webinar && _nm.webinar.leads != null) fWebinar.leads  = _nm.webinar.leads;
+        if (_nm.youtube_hire && _nm.youtube_hire.leads != null) fYtHire.inscritos = _nm.youtube_hire.leads; // "leads" da cfg = inscritos
       } catch(e){ console.warn('[fonte nova] Geral:', e.message); }
     }
 
@@ -4610,10 +4642,10 @@ const _ytShort = s => { s = String(s||''); return s.length > 26 ? s.slice(0,24)+
 // Config das abas de YouTube (Malu = canal principal; Hire = canal Hire). Cada aba
 // tem seus próprios IDs de elemento, gids e estado, mas usa a MESMA engine.
 const YT_TABS = {
-  malu: { adsGid:'youtube_ads', urlSheet:'URL Youtube', camp:'all',
+  malu: { adsGid:'youtube_ads', unifGid:'66514053', urlSheet:'URL Youtube', camp:'all',
     charts:{sub:null,cost:null,byad:null},
     id:{ pfx:'yt_', camp:'ytCampSelect', byAd:'ytByAdChart', cost:'ytCostChart', sub:'ytSubChart', tbody:'ytAnunciosTbody', vtbody:'ytVideosTbody' } },
-  hire: { adsGid:'youtube_hire_ads', urlSheet:'URL Hire', camp:'all',
+  hire: { adsGid:'youtube_hire_ads', unifGid:'609207700', urlSheet:'URL Hire', camp:'all',
     charts:{sub:null,cost:null,byad:null},
     id:{ pfx:'yth_', camp:'ythCampSelect', byAd:'ythByAdChart', cost:'ythCostChart', sub:'ythSubChart', tbody:'ythAnunciosTbody', vtbody:'ythVideosTbody' } },
 };
@@ -4899,7 +4931,8 @@ async function loadYoutube(key) {
   let d;
   try {
     const [tIns, tUrl] = await Promise.all([
-      gvizLoad(GIDS[T.adsGid]),
+      // Inscritos/investido: Unificada via export CSV (grade crua). Fallback p/ aba antiga se faltar unifGid.
+      (T.unifGid ? _expLoadGviz(T.unifGid) : gvizLoad(GIDS[T.adsGid])),
       gvizLoadFrom(SHEET_ID, 'sheet=' + encodeURIComponent(T.urlSheet)),
     ]);
     d = buildYoutubeData(tIns, tUrl, T.camp);
