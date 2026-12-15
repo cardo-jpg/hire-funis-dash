@@ -1860,8 +1860,10 @@ function _csvParse(t){
       else if (c=='\r'){} else cur+=c; } }
   if (cur!==''||row.length){ row.push(cur); rows.push(row); } return rows;
 }
-function _novaDate(s){ // dd/mm/yyyy → Date local meia-noite (compatível com window30/_DATA_FLOOR)
-  s=(s==null?'':''+s).trim(); const m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(!m) return null;
+function _novaDate(s){ // dd/mm/yyyy OU yyyy-mm-dd → Date local meia-noite (compatível com window30/_DATA_FLOOR)
+  s=(s==null?'':''+s).trim();
+  let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return new Date(+m[1], +m[2]-1, +m[3], 0,0,0,0); // ISO (abas novas misturam ISO c/ DD/MM)
+  m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(!m) return null;
   let y=+m[3]; if(y<100) y+=2000; return new Date(y, +m[2]-1, +m[1], 0,0,0,0);
 }
 function _novaNum(s){ s=(s==null?'':''+s).trim(); if(!s) return 0;
@@ -1878,6 +1880,12 @@ const NOVA_CFG = {
   site:      { gid:'712798928',  data:0, realCol:6, invCol:2, usd:true,  ven:4, fat:5, leads:3,  hasLeads:true  },
   eb_7erros: { gid:'998637891',  data:0, realCol:6, invCol:2, usd:true,  ven:4, fat:5, leads:3,  hasLeads:true  },
   eb_cr:     { gid:'421742107',  data:0, realCol:6, invCol:2, usd:true,  ven:4, fat:5, leads:3,  hasLeads:true  },
+  // Funis de recon que também têm venda — migrados p/ a Unificada (datas misturam DD/MM e ISO).
+  // Fase 2 e YouTube Hire: conta Malu/Hire em US$ (sem coluna "Em real") → invCol × cotação.
+  // Webinar: "Custo real" (col 11) já em R$.
+  fase2:        { gid:'1547391367', data:0, realCol:-1, invCol:4,  usd:true,  ven:10, fat:11, leads:7,  hasLeads:true  },
+  youtube_hire: { gid:'609207700',  data:0, realCol:-1, invCol:2,  usd:true,  ven:6,  fat:7,  leads:-1, hasLeads:false },
+  webinar:      { gid:'622221446',  data:0, realCol:11, invCol:11, usd:false, ven:13, fat:14, leads:8,  hasLeads:true  },
 };
 async function _novaRows(c){
   const rows = await _expLoad(c.gid); const out=[];
@@ -2967,6 +2975,8 @@ async function loadGeral() {
         _applyNovaMoney(fMalu, _nm.ig_malu); _applyNovaMoney(fHire, _nm.ig_hire); _applyNovaMoney(fInt, _nm.ig_int);
         _applyNovaMoney(fYt, _nm.youtube); _applyNovaMoney(fSite, _nm.site);
         _applyNovaMoney(f7, _nm.eb_7erros); _applyNovaMoney(fcr, _nm.eb_cr);
+        // Recon c/ venda: dinheiro/ROAS também da Unificada (leads/inscritos seguem do próprio funil).
+        _applyNovaMoney(fFase2, _nm.fase2); _applyNovaMoney(fYtHire, _nm.youtube_hire); _applyNovaMoney(fWebinar, _nm.webinar);
       } catch(e){ console.warn('[fonte nova] Geral:', e.message); }
     }
 
