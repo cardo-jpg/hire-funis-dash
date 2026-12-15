@@ -3661,7 +3661,7 @@ async function buildCorredorData(){
   const allRows = gvRows(t, {
     campanha:{i:1,str:true}, criativo:{i:3,str:true}, url:{i:4,str:true},
     investido:5, impressoes:6, visualizacoes:7, alcance:8, vis3s:9,
-    ret25:11, ret75:12, cliques:13
+    ret25:11, ret75:12, cliques:13, status:{i:15,str:true}
   });
   // Fase 1 = Reconhecimento (conteúdo). A Fase 2 (WhatsApp) tem fonte própria, lida mais abaixo.
   const rows   = allRows.filter(r => /reconhecimento/i.test(r.campanha || ''));
@@ -3678,15 +3678,16 @@ async function buildCorredorData(){
   const byCri = {};
   for (const r of win){
     const key = r.criativo || '—';
-    const o = byCri[key] || (byCri[key] = { criativo:key, campanha:r.campanha, url:r.url,
+    const o = byCri[key] || (byCri[key] = { criativo:key, campanha:r.campanha, url:r.url, status:'Pausado', _stDate:null,
       investido:0, impressoes:0, visualizacoes:0, alcance:0, vis3s:0, ret25:0, ret75:0, cliques:0 });
     o.investido+=r.investido; o.impressoes+=r.impressoes; o.visualizacoes+=r.visualizacoes;
     o.alcance+=r.alcance; o.vis3s+=r.vis3s; o.ret25+=r.ret25; o.ret75+=r.ret75; o.cliques+=r.cliques;
     if (!o.url && r.url) o.url = r.url;
+    if (r.date && (!o._stDate || r.date >= o._stDate)) { o._stDate = r.date; o.status = /activ/i.test(r.status||'') ? 'Ativo' : 'Pausado'; }   // status do dia mais recente
   }
   const por_criativo = Object.values(byCri).map(o => {
     const hooke = _hook(o.vis3s, o.impressoes), retencao = _ret(o.ret75, o.ret25);
-    return { criativo:o.criativo, status:'Ativo', url:o.url,
+    return { criativo:o.criativo, status:o.status, url:o.url,
       investido:o.investido, alcance:o.alcance, vis3s:o.vis3s, cliques:o.cliques,
       cpm:_cpm(o.investido,o.impressoes), hooke, retencao,
       acao:_vvClassAcao(hooke, retencao, o.vis3s) };
@@ -3730,10 +3731,10 @@ async function buildCorredorData(){
     const byCriF2 = {};
     for (const r of wF2.rows){
       const key = r.criativo || '—';
-      const o = byCriF2[key] || (byCriF2[key] = { criativo:key, url:r.url, ativo:false, investido:0, impressoes:0, cliques:0, leads:0 });
+      const o = byCriF2[key] || (byCriF2[key] = { criativo:key, url:r.url, ativo:false, _stDate:null, investido:0, impressoes:0, cliques:0, leads:0 });
       o.investido+=r.investido; o.impressoes+=r.impressoes; o.cliques+=r.cliques; o.leads+=(r.leads||0);
       if (!o.url && r.url) o.url = r.url;
-      if (r.status && /activ/i.test(r.status)) o.ativo = true;   // ativo se QUALQUER linha do criativo estiver ACTIVE
+      if (r.date && (!o._stDate || r.date >= o._stDate)) { o._stDate = r.date; o.ativo = /activ/i.test(r.status||''); }   // status do dia mais recente
     }
     const por_criativo = Object.values(byCriF2).map(o => ({
       criativo:o.criativo, url:o.url, ativo:o.ativo, investido:o.investido, impressoes:o.impressoes, cliques:o.cliques, leads:o.leads,
@@ -3899,10 +3900,10 @@ async function loadWebinar(){
     const byCri = {};
     for (const r of w.rows){
       const key = r.criativo || '—';
-      const o = byCri[key] || (byCri[key] = { criativo:key, url:r.url, status:r.status, investido:0, impressoes:0, cliques:0, leads:0 });
+      const o = byCri[key] || (byCri[key] = { criativo:key, url:r.url, status:r.status, _stDate:null, investido:0, impressoes:0, cliques:0, leads:0 });
       o.investido+=r.investido; o.impressoes+=r.impressoes; o.cliques+=r.cliques; o.leads+=(r.leads||0);
       if (!o.url && r.url) o.url = r.url;
-      if (r.status && /active|ativ/i.test(r.status)) o.status = r.status;  // qualquer linha ativa marca o criativo como ativo
+      if (r.date && (!o._stDate || r.date >= o._stDate)) { o._stDate = r.date; o.status = r.status || o.status; }  // status do dia mais recente
     }
     const por_criativo = Object.values(byCri).map(o => ({
       ...o, ctr:(o.impressoes? o.cliques/o.impressoes*100 : null), cpl:(o.leads? o.investido/o.leads : null)
@@ -3994,10 +3995,10 @@ async function loadHirex(){
     const byCri = {};
     for (const r of wf.rows){
       const key = r.criativo || '—';
-      const o = byCri[key] || (byCri[key] = { criativo:key, url:r.url, status:r.status, investido:0, impressoes:0, cliques:0, leads:0, vendas:0, faturamento:0 });
+      const o = byCri[key] || (byCri[key] = { criativo:key, url:r.url, status:r.status, _stDate:null, investido:0, impressoes:0, cliques:0, leads:0, vendas:0, faturamento:0 });
       o.investido+=r.investido; o.impressoes+=r.impressoes; o.cliques+=r.cliques; o.leads+=(r.leads||0); o.vendas+=(r.vendas||0); o.faturamento+=(r.faturamento||0);
       if (!o.url && r.url) o.url = r.url;
-      if (r.status && /active|ativ/i.test(r.status)) o.status = r.status;
+      if (r.date && (!o._stDate || r.date >= o._stDate)) { o._stDate = r.date; o.status = r.status || o.status; }
     }
     // 2) Leads reais (aba diária) — merge por criativo
     try {
@@ -4094,12 +4095,12 @@ async function buildPerfilHireData(){
   const byCri = {};
   for (const r of win){
     const key = r.criativo || '—';
-    const o = byCri[key] || (byCri[key] = { criativo:key, campanha:r.campanha, url:r.url, ativo:false,
+    const o = byCri[key] || (byCri[key] = { criativo:key, campanha:r.campanha, url:r.url, ativo:false, _stDate:null,
       investido:0, impressoes:0, visualizacoes:0, alcance:0, vis3s:0, ret25:0, ret75:0, cliques:0 });
     o.investido+=r.investido; o.impressoes+=r.impressoes; o.visualizacoes+=r.visualizacoes;
     o.alcance+=r.alcance; o.vis3s+=r.vis3s; o.ret25+=r.ret25; o.ret75+=r.ret75; o.cliques+=r.cliques;
     if (!o.url && r.url) o.url = r.url;
-    if (r.status && /activ/i.test(r.status)) o.ativo = true;
+    if (r.date && (!o._stDate || r.date >= o._stDate)) { o._stDate = r.date; o.ativo = /activ/i.test(r.status||''); }
   }
   const por_criativo = Object.values(byCri).map(o => {
     const hooke = _hook(o.vis3s, o.impressoes), retencao = _ret(o.ret75, o.ret25);
