@@ -4642,10 +4642,10 @@ const _ytShort = s => { s = String(s||''); return s.length > 26 ? s.slice(0,24)+
 // Config das abas de YouTube (Malu = canal principal; Hire = canal Hire). Cada aba
 // tem seus próprios IDs de elemento, gids e estado, mas usa a MESMA engine.
 const YT_TABS = {
-  malu: { adsGid:'youtube_ads', unifGid:'66514053', urlSheet:'URL Youtube', camp:'all',
+  malu: { adsGid:'youtube_ads', unifGid:'66514053', urlGid:'959588629', urlSheet:'URL Youtube', camp:'all',
     charts:{sub:null,cost:null,byad:null},
     id:{ pfx:'yt_', camp:'ytCampSelect', byAd:'ytByAdChart', cost:'ytCostChart', sub:'ytSubChart', tbody:'ytAnunciosTbody', vtbody:'ytVideosTbody' } },
-  hire: { adsGid:'youtube_hire_ads', unifGid:'609207700', urlSheet:'URL Hire', camp:'all',
+  hire: { adsGid:'youtube_hire_ads', unifGid:'609207700', urlGid:'981675170', urlSheet:'URL Hire', camp:'all',
     charts:{sub:null,cost:null,byad:null},
     id:{ pfx:'yth_', camp:'ythCampSelect', byAd:'ythByAdChart', cost:'ythCostChart', sub:'ythSubChart', tbody:'ythAnunciosTbody', vtbody:'ythVideosTbody' } },
 };
@@ -4933,7 +4933,8 @@ async function loadYoutube(key) {
     const [tIns, tUrl] = await Promise.all([
       // Inscritos/investido: Unificada via export CSV (grade crua). Fallback p/ aba antiga se faltar unifGid.
       (T.unifGid ? _expLoadGviz(T.unifGid) : gvizLoad(GIDS[T.adsGid])),
-      gvizLoadFrom(SHEET_ID, 'sheet=' + encodeURIComponent(T.urlSheet)),
+      // mapa ad name -> link do vídeo: aba "URL ..." da Unificada (fallback p/ a antiga)
+      (T.urlGid ? _expLoadGviz(T.urlGid) : gvizLoadFrom(SHEET_ID, 'sheet=' + encodeURIComponent(T.urlSheet))),
     ]);
     d = buildYoutubeData(tIns, tUrl, T.camp);
     _ytFillCampSelect(d.campaigns, key);
