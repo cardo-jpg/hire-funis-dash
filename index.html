@@ -1870,16 +1870,17 @@ function _novaNum(s){ s=(s==null?'':''+s).trim(); if(!s) return 0;
   s=s.replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isNaN(n)?0:n; }
 
 // Adaptador: lê uma aba da Unificada via export CSV (grade crua, ignora o filtro do gviz)
-// e devolve no MESMO formato do gviz ({cols:[{label}], rows:[{c:[{v}]}]}), pra a engine do
-// YouTube (buildYoutubeData) usar sem reescrever. Data → "Date(a,m0,d)" (p/ _gvParseDate);
-// colunas numéricas (investido/inscritos/…) → Number; o resto (campanha, ad name, status) → string.
-const _YT_NUMRE = /^(investido|inscritos|conversions?|convers|impress|clicks|cliques|interac|quantidade|valor|vendas|faturamento|cost|custo)/i;
+// e devolve no MESMO formato do gviz ({cols:[{label}], rows:[{c:[{v}]}]}), pra reaproveitar
+// gvRows/buildYoutubeData/_labIdx sem reescrever. Conversão por CÉLULA (robusto a qualquer aba):
+//  • coluna de data (cabeçalho Date/Data) → "Date(a,m0,d)" p/ _gvParseDate entender;
+//  • célula que PARECE número (só dígitos/.,/moeda/%, com ao menos 1 dígito) → Number via _novaNum;
+//  • resto (campanha, criativo, url, ad name, status) → string.
+const _NUMCELL = /^[-+]?[\d.,]+$/;
 function _expLoadGviz(gid){
   return _expLoad(gid).then(raw => {
     if (!raw || !raw.length) return { cols:[], rows:[] };
     const header  = (raw[0]||[]).map(h => (h==null?'':''+h).trim());
     const cols    = header.map(h => ({ label:h }));
-    const numeric = header.map(h => _YT_NUMRE.test(h));
     const dateIdx = header.findIndex(h => /^(date|data)$/i.test(h));
     const out = [];
     for (let i=1;i<raw.length;i++){
@@ -1888,8 +1889,12 @@ function _expLoadGviz(gid){
       const c = header.map((_,idx) => {
         const cell = r[idx];
         if (idx===dateIdx){ const d=_novaDate(cell); return { v: d ? ('Date('+d.getFullYear()+','+d.getMonth()+','+d.getDate()+')') : null }; }
-        if (numeric[idx]) return { v: _novaNum(cell) };
-        return { v: cell==null ? null : (''+cell) };
+        if (cell==null) return { v:null };
+        const s=(''+cell).trim();
+        if (s==='') return { v:'' };
+        const t=s.replace(/R\$|US\$|\$|%/g,'').replace(/\s/g,'');
+        if (_NUMCELL.test(t) && /\d/.test(t)) return { v:_novaNum(s) };
+        return { v:s };
       });
       out.push({ c });
     }
@@ -2681,10 +2686,9 @@ function getBudgetMonth() {
 
 // Carrega a matriz de orçamento (best-effort). Não bloqueia nem quebra as abas.
 async function loadBudgetMatrix(){
-  try {
-    const t = await gvizLoad(GIDS.budget);
-    _budgetMatrix = parseBudgetMatrix(t);
-  } catch(e){ _budgetMatrix = {}; }
+  // Matriz de orçamento: NÃO lê mais a planilha antiga (José: não precisa configurar).
+  // O que é digitado na própria dash (localStorage) continua valendo.
+  _budgetMatrix = {};
 }
 
 // ── Budget localStorage helpers ───────────────────────────────────────────────
@@ -2825,9 +2829,9 @@ async function loadGeral() {
       _loadAnalisesRows(ANALISES_TABS.ebookRemoto, { inv:'Custo real', leads:'Leads' }),
     ]);
     const pYtHire  = gvizLoad(GIDS.youtube_hire_ads);
-    const pVV      = gvizLoadFrom(SHEET_ID, 'gid=' + GIDS.video_view + '&_cb=' + _cb);
-    const pVVHire  = gvizLoadFrom(SHEET_ID, 'gid=' + GIDS.video_view_hire + '&_cb=' + _cb);
-    const pUGC     = gvizLoadFrom(SHEET_ID, 'gid=631465042&_cb=' + _cb);
+    const pVV      = _expLoadGviz('1686723656');   // Unificada: aba "Video View Malu"
+    const pVVHire  = _expLoadGviz('2120881560');   // Unificada: aba "Video View Hire"
+    const pUGC     = Promise.resolve({ rows: [] });  // UGC removido (funil arquivado)
     const pWebinar = gvizLoadFrom(SHEET_HX, 'gid=423386316&_cb=' + _cb);
     const pLatam   = _loadAnalisesRows(ANALISES_TABS.latam, { inv:'Custo real', leads:'Leads', cli:'Cliques' });
     const pHireX   = gvizLoadFrom(SHEET_HX, 'gid=1436932728&_cb=' + _cb);
@@ -2905,7 +2909,7 @@ async function loadGeral() {
       const rV = gvRows(await pVV, { campanha:{i:1,str:true}, investido:5, visualizacoes:7 });
       const rVf1 = rV.filter(r => /reconhecimento/i.test(r.campanha || ''));  // só fase 1; a fase 2 (vendas) vive na mesma aba e não entra no card de topo
       const wV = window30(rVf1);
-      const invVV = gvSum(wV.rows,'investido') * YT_USD_BRL;   // conta Malu é US$
+      const invVV = gvSum(wV.rows,'investido');   // Unificada já em R$
       const visVV = gvSum(wV.rows,'visualizacoes');
       fVV = { investido: invVV, seguidores: visVV, custo_seguidor: _safeDiv(invVV, visVV), vendas:null, faturamento:null, roas:null };
     } catch(e){ console.warn('Video View indisponível:', e); }
@@ -2916,7 +2920,7 @@ async function loadGeral() {
       const rVH = gvRows(await pVVHire, { campanha:{i:1,str:true}, investido:5, visualizacoes:7 });
       const rVHf1 = rVH.filter(r => /reconhecimento/i.test(r.campanha || ''));  // só fase 1 (quando a fase 2 chegar, vive na mesma aba e não entra aqui)
       const wVH = window30(rVHf1);
-      const invVH = gvSum(wVH.rows,'investido') * YT_USD_BRL;   // conta é US$
+      const invVH = gvSum(wVH.rows,'investido');   // Unificada já em R$
       const visVH = gvSum(wVH.rows,'visualizacoes');
       fVVHire = { investido: invVH, visualizacoes: visVH, custo_visualizacao: _safeDiv(invVH, visVH), vendas:null, faturamento:null, roas:null };
     } catch(e){ console.warn('Fase 1 Perfil Hire indisponível:', e); }
@@ -3009,6 +3013,8 @@ async function loadGeral() {
         if (_nm.fase2   && _nm.fase2.leads   != null) fFase2.leads    = _nm.fase2.leads;
         if (_nm.webinar && _nm.webinar.leads != null) fWebinar.leads  = _nm.webinar.leads;
         if (_nm.youtube_hire && _nm.youtube_hire.leads != null) fYtHire.inscritos = _nm.youtube_hire.leads; // "leads" da cfg = inscritos
+        if (_nm.eb_7erros && _nm.eb_7erros.leads != null) f7.leads  = _nm.eb_7erros.leads;
+        if (_nm.eb_cr     && _nm.eb_cr.leads     != null) fcr.leads = _nm.eb_cr.leads;
       } catch(e){ console.warn('[fonte nova] Geral:', e.message); }
     }
 
@@ -3651,7 +3657,7 @@ function _vvClassAcao(hooke, retencao, vis3s){
 async function buildCorredorData(){
   _resetRange();
   // cache-buster: aba nova; sem isto o navegador/gviz pode servir resposta antiga vazia
-  const t = await gvizLoadFrom(SHEET_ID, 'gid=' + GIDS.video_view + '&_cb=' + Date.now());
+  const t = await _expLoadGviz('1686723656');   // Unificada: aba "Video View Malu" (mesmo layout da antiga)
   const allRows = gvRows(t, {
     campanha:{i:1,str:true}, criativo:{i:3,str:true}, url:{i:4,str:true},
     investido:5, impressoes:6, visualizacoes:7, alcance:8, vis3s:9,
@@ -3662,8 +3668,7 @@ async function buildCorredorData(){
   const w = window30(rows); _trackRange(w); updateRangeLabel();
   const win = w.rows;
 
-  // Investido vem em US$ (conta Malu) -> converte p/ R$ (mesma cotacao do resto da dash)
-  for (const r of win) r.investido = r.investido * YT_USD_BRL;
+  // Na Unificada o "Investido" do Video View já vem em R$ (célula "R$ ..."); NÃO multiplicar.
 
   const _hook = (v3s, imp) => { const r=_safeDiv(v3s, imp); return r==null?null:r*100; };
   const _ret  = (r75, r25) => { const r=_safeDiv(r75, r25); return r==null?null:r*100; };
@@ -3716,10 +3721,9 @@ async function buildCorredorData(){
   const serie_diaria = Object.keys(byDay).sort().map(iso => ({ date:iso, vis:byDay[iso] }));
 
   // ── Fase 2 (WhatsApp recon) — fonte própria (aba Fase 2): Data,Campanha,Público,Criativo,Investimento,Impressões,Cliques,Leads,Thumb ──
-  const F2_SHEET = '1kD8zq5vehWWTdse9BMJj3ra4A5jZzAwC71vAUhcnXWI', F2_GID = '1327644415';
   let fase2 = { investido:0, impressoes:0, cliques:0, leads:0, cpm:null, cpl:null, ctr:null, por_criativo:[] };
   try {
-    const tf2 = await gvizLoadFrom(F2_SHEET, 'gid=' + F2_GID + '&_cb=' + Date.now());
+    const tf2 = await _expLoadGviz('1547391367');   // Unificada: aba "Fase 2" (mesmo layout da antiga)
     const f2rows = gvRows(tf2, { campanha:{i:1,str:true}, criativo:{i:3,str:true}, url:{i:8,str:true}, investido:4, impressoes:5, cliques:6, leads:7, status:{i:9,str:true}, vendas:10, faturamento:11 });
     const wF2 = window30(f2rows);
     for (const r of wF2.rows) r.investido = r.investido * YT_USD_BRL;   // conta Malu é US$
@@ -3888,7 +3892,7 @@ async function loadWebinar(){
   document.getElementById('errorBanner').style.display = 'none';
   renderWebFunnel();
   try {
-    const tw = await gvizLoadFrom(WEBINAR_SHEET, 'gid=' + WEBINAR_GID + '&_cb=' + Date.now());
+    const tw = await _expLoadGviz('622221446');   // Unificada: aba "Webinar" (mesmo layout da antiga)
     // investido = "Custo real" (col 11), JÁ em BRL (Investido USD × Dólar) — não multiplicar
     const rows = gvRows(tw, { campanha:{i:1,str:true}, criativo:{i:3,str:true}, url:{i:4,str:true}, investido:11, impressoes:6, cliques:7, leads:8, status:{i:10,str:true}, vendas:13, faturamento:14 });
     const w = window30(rows);
@@ -3983,7 +3987,7 @@ async function loadHirex(){
   document.getElementById('errorBanner').style.display = 'none';
   try {
     // 1) Financeiro + venda (aba Hire-x) — base dos criativos
-    const tf = await gvizLoadFrom(HIREX_SHEET, 'gid=' + HIREX_GID_FIN + '&_cb=' + Date.now());
+    const tf = await _expLoadGviz('426378124');   // Unificada: aba "HireX leads" (mesmo layout da antiga; já traz leads)
     const rf = gvRows(tf, { campanha:{i:1,str:true}, criativo:{i:3,str:true}, url:{i:8,str:true}, investido:4, impressoes:5, cliques:6, leads:7, vendas:10, faturamento:11, status:{i:9,str:true} });
     const wf = window30(rf);
     for (const r of wf.rows) r.investido = r.investido * YT_USD_BRL;   // conta Hire é US$ (Valor já em R$)
@@ -3997,7 +4001,7 @@ async function loadHirex(){
     }
     // 2) Leads reais (aba diária) — merge por criativo
     try {
-      const tl = await gvizLoadFrom(HIREX_SHEET, 'gid=' + HIREX_GID_LEADS + '&_cb=' + Date.now());
+      const tl = { rows: [] };   // leads já vêm da aba unificada acima; merge da aba diária antiga desativado
       const rl = gvRows(tl, { criativo:{i:3,str:true}, url:{i:8,str:true}, leads:7, status:{i:9,str:true} });
       for (const r of window30(rl).rows){
         const key = r.criativo || '—';
@@ -4071,7 +4075,7 @@ let _loadingPH = false, _phChart = null;
 
 async function buildPerfilHireData(){
   _resetRange();
-  const t = await gvizLoadFrom(SHEET_ID, 'gid=' + GIDS.video_view_hire + '&_cb=' + Date.now());
+  const t = await _expLoadGviz('2120881560');   // Unificada: aba "Video View Hire" (mesmo layout da antiga)
   const allRows = gvRows(t, {
     campanha:{i:1,str:true}, criativo:{i:3,str:true}, url:{i:4,str:true},
     investido:5, impressoes:6, visualizacoes:7, alcance:8, vis3s:9,
@@ -4080,7 +4084,7 @@ async function buildPerfilHireData(){
   const rows = allRows.filter(r => /reconhecimento/i.test(r.campanha || ''));  // fase 1; fase 2 futura fica fora
   const w = window30(rows); _trackRange(w); updateRangeLabel();
   const win = w.rows;
-  for (const r of win) r.investido = r.investido * YT_USD_BRL;   // conta é US$
+  // Na Unificada o "Investido" do Video View já vem em R$ (célula "R$ ..."); NÃO multiplicar.
 
   const _hook = (v3s, imp) => { const r=_safeDiv(v3s, imp); return r==null?null:r*100; };
   const _ret  = (r75, r25) => { const r=_safeDiv(r75, r25); return r==null?null:r*100; };
@@ -5162,7 +5166,7 @@ const ANALISES_COT = 5.19;   // US$→R$ fallback quando a coluna 'Custo real' v
 const ANALISES_TABS = {
   ebook7:      'Ebook 7 Erros',
   ebookRemoto: 'Ebook CM',            // nome real da aba na planilha
-  latam:       'gid:1142172890',      // aba do ebook LATAM (trabajar remoto) — por gid
+  latam:       'unif:35606429',       // Unificada: aba "Leads Latam" (mesmo layout da antiga)
 };
 // ── CRM (leads capturados por ebook, separados ADS/ORG) — só cai no CRM inglês interm+ ──
 const CRM_SHEET_ID = '1ZFipQ_rdpSs_SJWzB8FbwyqIrcqD4PcvUI29pdYLkfY';
@@ -5187,6 +5191,8 @@ function _crmParse(table){
   return out;
 }
 async function _loadCrm(key){
+  return null;   // CRM de leads REMOVIDO — lia uma planilha antiga separada (1ZFipQ), fora de uso.
+  /* eslint-disable no-unreachable */
   const T=CRM_TABS[key]; if(!T) return null;
   const [tA,tO]=await Promise.all([
     gvizLoadFrom(CRM_SHEET_ID,'sheet='+encodeURIComponent(T.ads)).catch(()=>null),
@@ -5233,8 +5239,14 @@ function _mkNewChart(id, labels, datasets, extraScales){
 // lê a aba filtrando pela janela de data global (mesma lógica das outras abas).
 // `tab` pode ser o NOME da aba ou 'gid:123' (quando só se conhece o gid).
 async function _loadAnalisesRows(tab, idxMap){
-  const q = /^gid:/.test(tab) ? 'gid='+tab.slice(4) : 'sheet='+encodeURIComponent(tab);
-  const table=await gvizLoadFrom(ANALISES_SHEET_ID, q);
+  // 'unif:<gid>' = aba da planilha Unificada (grade crua via export). Senão, aba antiga por nome/gid.
+  let table;
+  if (/^unif:/.test(tab)) {
+    table = await _expLoadGviz(tab.slice(5));
+  } else {
+    const q = /^gid:/.test(tab) ? 'gid='+tab.slice(4) : 'sheet='+encodeURIComponent(tab);
+    table = await gvizLoadFrom(ANALISES_SHEET_ID, q);
+  }
   const dateI=_labIdx(table,'Date','Data');
   const invI=_labIdx(table,'Investido');   // US$ bruto — fallback do 'Custo real'
   const I={}; for(const k in idxMap){ I[k]=_labIdx(table, ...[].concat(idxMap[k])); }
@@ -5290,8 +5302,10 @@ async function loadEbookDetail(key){
   if(key==='latam') _loadUGCLatam(view);
 }
 
-// Seção UGC (funil de vendas em vídeo do Latam) anexada ao fim da aba LATAM.
+// Seção UGC (funil de vendas em vídeo do Latam): REMOVIDA — funil arquivado, lia da planilha antiga.
 async function _loadUGCLatam(view){
+  return;
+  /* eslint-disable no-unreachable */
   try{
     const t = await gvizLoadFrom('1l6_bsucWh3CZKhBZpqBykPJuYT3GQ5ZehAR5IAXd8kg', 'gid=631465042&_cb='+Date.now());
     const rows = gvRows(t, { campanha:{i:1,str:true}, criativo:{i:3,str:true}, url:{i:13,str:true},
