@@ -2909,9 +2909,9 @@ async function loadGeral() {
       const rV = gvRows(await pVV, { campanha:{i:1,str:true}, investido:5, visualizacoes:7 });
       const rVf1 = rV.filter(r => /reconhecimento/i.test(r.campanha || ''));  // só fase 1; a fase 2 (vendas) vive na mesma aba e não entra no card de topo
       const wV = window30(rVf1);
-      const invVV = gvSum(wV.rows,'investido');   // Unificada já em R$
+      const invVV = gvSum(wV.rows,'investido') * USD_FX;   // conta Malu é US$ (planilha rotula "R$" mas o nº é US$) -> *USD_FX p/ BRL() dividir de volta
       const visVV = gvSum(wV.rows,'visualizacoes');
-      fVV = { investido: invVV, seguidores: visVV, custo_seguidor: _safeDiv(invVV, visVV), vendas:null, faturamento:null, roas:null };
+      fVV = { investido: invVV, seguidores: visVV, custo_seguidor: _safeDiv(invVV, visVV), visualizacoes: visVV, custo_visualizacao: _safeDiv(invVV, visVV), vendas:null, faturamento:null, roas:null };
     } catch(e){ console.warn('Video View indisponível:', e); }
 
     // Fase 1 · Perfil Hire — reconhecimento do PERFIL da Hire (HIRE_FB04). Mesmo layout/aba-modelo da Video View Malu. Conta é US$ -> R$.
@@ -2920,7 +2920,7 @@ async function loadGeral() {
       const rVH = gvRows(await pVVHire, { campanha:{i:1,str:true}, investido:5, visualizacoes:7 });
       const rVHf1 = rVH.filter(r => /reconhecimento/i.test(r.campanha || ''));  // só fase 1 (quando a fase 2 chegar, vive na mesma aba e não entra aqui)
       const wVH = window30(rVHf1);
-      const invVH = gvSum(wVH.rows,'investido');   // Unificada já em R$
+      const invVH = gvSum(wVH.rows,'investido') * USD_FX;   // conta Dist é US$ (planilha rotula "R$" mas o nº é US$) -> *USD_FX p/ BRL() dividir de volta
       const visVH = gvSum(wVH.rows,'visualizacoes');
       fVVHire = { investido: invVH, visualizacoes: visVH, custo_visualizacao: _safeDiv(invVH, visVH), vendas:null, faturamento:null, roas:null };
     } catch(e){ console.warn('Fase 1 Perfil Hire indisponível:', e); }
@@ -3174,6 +3174,7 @@ const DEFS_ALL = [
   ['youtube',  '🎥', 'Inscritos YouTube',  'Youtube_Malu',                      'Inscritos',        'Custo por Inscrito', 'youtube'],
   ['youtube hire','🎥','YouTube Hire',     'Youtube Hire Brazil',               'Inscritos',        'Custo por Inscrito', 'youtube'],
   ['fase2',    '💬', 'Fase 2 · WhatsApp',  'Retargeting da Fase 1 · Lead no Whats','Leads',          'Custo por Lead',     'ebook'],
+  ['Video View Malu','📹','Fase 1 · Video View','Reconhecimento · IG Malu',       'Visualizações',    'Custo / visualização','videoview'],
   ['vv_hire',  '👤', 'Fase 1 · Perfil Hire','Reconhecimento · perfil da Hire',     'Visualizações',    'Custo / visualização','videoview'],
   ['webinar',  '🎓', 'Webinário',          'Masterclass · cadastros (Hot)',     'Cadastros',        'Custo por Cadastro', 'ebook'],
   ['site',     '🌐', 'Acessos no Site',    'hire brazil - ads - popup - site',  'Conversões',       'CPA',                'site'],
@@ -3236,20 +3237,9 @@ function funnelCardsHTML(cols, matrix, defs){
     const budInput = (bud != null)
       ? bud.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
       : '';
-    // IG Malu ganha o sub-bloco Fase 1 (Video View); IG Internacional ganha o Ebook Latam.
+    // IG Internacional ganha o Ebook Latam. (Fase 1 · Video View virou card próprio, como o Perfil Hire.)
     let extra = '';
     let roasShown = f.roas, roasLbl = 'ROAS';
-    if (key === 'ig_malu'){
-      const vv = cols['Video View Malu'] || {};
-      const cpv = (vv.custo_seguidor != null) ? vv.custo_seguidor : _safeDiv(vv.investido, vv.seguidores);
-      const invTot = (f.investido || 0) + (vv.investido || 0);
-      roasShown = (f.faturamento != null && invTot > 0) ? f.faturamento / invTot : f.roas;
-      roasLbl = 'ROAS + Fase 1';
-      const _vvBud = _geralBudget(matrix,'Video View Malu');
-      const _vvPct = (_vvBud > 0 && vv.investido != null) ? Math.round(vv.investido/_vvBud*100) : null;
-      extra = `<div class="ndg-submini"><div class="ndg-st">Fase 1 · Video View</div><div class="ndg-subrow"><span><span class="k">Inv</span><b>${BRL(vv.investido)}</b>${_vvPct!=null?` <i>${_vvPct}%</i>`:''}</span><span><span class="k">Views</span><b>${vv.seguidores!=null?NUM(vv.seguidores):'—'}</b></span><span><span class="k">Custo/view</span><b>${cpv!=null?BRL(cpv):'—'}</b></span></div></div>`;
-      // Fase 2 · WhatsApp agora é CARD próprio no geral (removida daqui).
-    }
     if (key === 'ig_int'){
       const el = cols['ebook_latam'] || {};
       const elCpl = _safeDiv(el.investido, el.leads);
@@ -3667,8 +3657,8 @@ async function buildCorredorData(){
   const rows   = allRows.filter(r => /reconhecimento/i.test(r.campanha || ''));
   const w = window30(rows); _trackRange(w); updateRangeLabel();
   const win = w.rows;
-
-  // Na Unificada o "Investido" do Video View já vem em R$ (célula "R$ ..."); NÃO multiplicar.
+  // Conta Malu é US$ (planilha rotula "R$" mas o nº é US$): *USD_FX p/ BRL() dividir de volta.
+  win.forEach(r => { r.investido = (r.investido || 0) * USD_FX; });
 
   const _hook = (v3s, imp) => { const r=_safeDiv(v3s, imp); return r==null?null:r*100; };
   const _ret  = (r75, r25) => { const r=_safeDiv(r75, r25); return r==null?null:r*100; };
@@ -4085,7 +4075,8 @@ async function buildPerfilHireData(){
   const rows = allRows.filter(r => /reconhecimento/i.test(r.campanha || ''));  // fase 1; fase 2 futura fica fora
   const w = window30(rows); _trackRange(w); updateRangeLabel();
   const win = w.rows;
-  // Na Unificada o "Investido" do Video View já vem em R$ (célula "R$ ..."); NÃO multiplicar.
+  // Conta Dist é US$ (planilha rotula "R$" mas o nº é US$): *USD_FX p/ BRL() dividir de volta.
+  win.forEach(r => { r.investido = (r.investido || 0) * USD_FX; });
 
   const _hook = (v3s, imp) => { const r=_safeDiv(v3s, imp); return r==null?null:r*100; };
   const _ret  = (r75, r25) => { const r=_safeDiv(r75, r25); return r==null?null:r*100; };
