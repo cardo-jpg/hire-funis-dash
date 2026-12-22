@@ -1915,10 +1915,12 @@ const NOVA_CFG = {
   eb_cr:     { gid:'421742107',  data:0, realCol:6, invCol:2, usd:true,  ven:4, fat:5, leads:3,  hasLeads:true  },
   // Funis de recon que também têm venda — migrados p/ a Unificada (datas misturam DD/MM e ISO).
   // Fase 2 e YouTube Hire: conta Malu/Hire em US$ (sem coluna "Em real") → invCol × cotação.
-  // Webinar: "Custo real" (col 11) já em R$.
+  // Webinar: "Custo real" (col 11) já em R$. Fallback p/ Investido US$ (col 5)×5,16 quando a col L
+  // vier vazia — o Stract adiciona linhas novas sem arrastar a fórmula =F×$M$2, então a dash não
+  // pode depender só da col L (senão fica cega nos dias recentes). Ver: dash-webinar-colL-fonte.
   fase2:        { gid:'1547391367', data:0, realCol:-1, invCol:4,  usd:true,  ven:10, fat:11, leads:7,  hasLeads:true  },
   youtube_hire: { gid:'609207700',  data:0, realCol:-1, invCol:2,  usd:true,  ven:6,  fat:7,  leads:3,  hasLeads:true  },  // "leads" aqui = INSCRITOS (col 3)
-  webinar:      { gid:'622221446',  data:0, realCol:11, invCol:11, usd:false, ven:13, fat:14, leads:8,  hasLeads:true  },
+  webinar:      { gid:'622221446',  data:0, realCol:11, invCol:5,  usd:true,  ven:13, fat:14, leads:8,  hasLeads:true  },
 };
 async function _novaRows(c){
   const rows = await _expLoad(c.gid); const out=[];
